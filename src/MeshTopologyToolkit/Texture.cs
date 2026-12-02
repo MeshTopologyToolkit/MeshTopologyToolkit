@@ -23,5 +23,8 @@
 
         /// <summary>How the image repeats along V (the sampler's wrap T in glTF).</summary>
         public TextureWrap WrapV { get; set; } = TextureWrap.Repeat;
+
+        /// <summary>Preferred magnification/minification filtering. Renderers may ignore it.</summary>
+        public TextureFilter Filter { get; set; } = TextureFilter.Linear;
     }
 }

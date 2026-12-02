@@ -14,5 +14,7 @@
         public const string OcclusionStrength = "OcclusionStrength";
         public const string Emissive = "Emissive";
         public const string EmissiveStrength = "EmissiveStrength";
+        /// <summary>Baked light texture that multiplies the base color. Usually paired with <see cref="Material.SetTexCoord"/> channel 1.</summary>
+        public const string Lightmap = "Lightmap";
     }
 }

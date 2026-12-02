@@ -3,14 +3,19 @@ using Avalonia.Controls;
 
 namespace MeshTopologyToolkit.Viewer;
 
-// 2. Standard Avalonia App Entry Point
 class App : Application
 {
-    private FileContainer _content;
+    private readonly FileContainer? _content;
+    private readonly int? _clip;
+    private readonly string? _path;
+    private readonly AxisConvention _axes;
 
-    public App(FileContainer content)
+    public App(FileContainer? content, int? clip, string? path = null, AxisConvention axes = AxisConvention.Auto)
     {
-        this._content = content;
+        _axes = axes;
+        _content = content;
+        _clip = clip;
+        _path = path;
     }
 
     public override void Initialize() => Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
@@ -19,12 +24,10 @@ class App : Application
     {
         if (ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
         {
-
-            desktop.MainWindow = new SceneViewerWindow(_content)
+            desktop.MainWindow = new SceneViewerWindow(_content, _clip, _path, _axes)
             {
-                Title = "Mesh Topology Toolkit Viewer",
-                Width = 800,
-                Height = 600,
+                Width = 1024,
+                Height = 720,
                 WindowState = WindowState.Maximized
             };
         }

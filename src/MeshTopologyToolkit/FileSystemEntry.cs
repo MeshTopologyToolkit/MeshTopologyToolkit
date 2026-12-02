@@ -19,6 +19,9 @@ namespace MeshTopologyToolkit
 
         public string Name => _fileInfo.Name;
 
+        /// <summary>Full path of the file on disk.</summary>
+        public string FullName => _fileInfo.FullName;
+
         public IFileSystemEntry GetNeigbourEntry(string fileName)
         {
             var dir = Path.GetDirectoryName(_fileInfo.FullName);

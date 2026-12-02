@@ -11,15 +11,18 @@
     <Project Path="MeshTopologyToolkit.BasRelief/MeshTopologyToolkit.BasRelief.csproj" />
     <Project Path="MeshTopologyToolkit.TrimGenerator/MeshTopologyToolkit.TrimGenerator.csproj" />
     <Project Path="MeshTopologyToolkit.Viewer/MeshTopologyToolkit.Viewer.csproj" />
+    <Project Path="MeshTopologyToolkit.Viewer.Controls/MeshTopologyToolkit.Viewer.Controls.csproj" />
     <Project Path="Sandbox/Sandbox.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="MeshTopologyToolkit.Ase/MeshTopologyToolkit.Ase.csproj" />
     <Project Path="MeshTopologyToolkit.Bsp/MeshTopologyToolkit.Bsp.csproj" />
     <Project Path="MeshTopologyToolkit.Collada/MeshTopologyToolkit.Collada.csproj" />
+    <Project Path="MeshTopologyToolkit.Fbx/MeshTopologyToolkit.Fbx.csproj" />
     <Project Path="MeshTopologyToolkit.Gltf/MeshTopologyToolkit.Gltf.csproj" />
     <Project Path="MeshTopologyToolkit.StbImageSharp/MeshTopologyToolkit.StbImageSharp.csproj" />
     <Project Path="MeshTopologyToolkit.Obj/MeshTopologyToolkit.Obj.csproj" />
+    <Project Path="MeshTopologyToolkit.Rigging/MeshTopologyToolkit.Rigging.csproj" />
     <Project Path="MeshTopologyToolkit.Off/MeshTopologyToolkit.Off.csproj" />
     <Project Path="MeshTopologyToolkit.SharpEXR/MeshTopologyToolkit.SharpEXR.csproj" />
     <Project Path="MeshTopologyToolkit.Stl/MeshTopologyToolkit.Stl.csproj" />
@@ -31,5 +34,4 @@
   <Folder Name="/tests/">
     <Project Path="MeshTopologyToolkit.Tests/MeshTopologyToolkit.Tests.csproj" />
   </Folder>
-  <Project Path="MeshTopologyToolkit.Fbx/MeshTopologyToolkit.Fbx.csproj" />
 </Solution>

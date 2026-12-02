@@ -17,6 +17,9 @@ Recalculate normals, merge vertices, remap attributes, and convert between topol
 ### Convex hulls
 Build convex hull meshes from point sets with `Shapes.BuildConvexHull` or `ConvexHull` (a port of John E. Lloyd's QuickHull3D, via the C# port by BioFluidiX, MIT).
 
+### Rigging and retargeting
+`MeshTopologyToolkit.Rigging` adds automatic skinning of a mesh to a template skeleton (`AutoSkinner`), bone-name auto-mapping (Mixamo, Rigify, custom rigs), humanoid swing-twist animation retargeting (`AnimationRetargeter`), clip utilities (mirroring, composing upper/lower body clips) and built-in CC0 rig templates (`RigTemplates`). Ported from [Mesh2Motion](https://github.com/scottpetrovic/mesh2motion-app) (MIT); not affiliated with that project.
+
 ### Lightweight and modular
 Built with clean, dependency-minimal C# design — ideal for integration into rendering engines, game tools, or CAD pipelines.
 

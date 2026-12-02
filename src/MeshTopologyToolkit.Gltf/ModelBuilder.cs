@@ -263,6 +263,16 @@ namespace MeshTopologyToolkit.Gltf
                     case MaterialParam.Occlusion:
                         materialBuilder.WithChannelImage(KnownChannel.Occlusion, VisitTexture(texParam.Value));
                         break;
+                    case MaterialParam.Lightmap:
+                        // glTF has no lightmap slot. The occlusion texture is the closest standard match: it also darkens
+                        // lit surfaces and tools that understand a second UV set can sample it with TEXCOORD_1.
+                        if (!material.TextureParams.ContainsKey(MaterialParam.Occlusion))
+                        {
+                            materialBuilder.WithChannelImage(KnownChannel.Occlusion, VisitTexture(texParam.Value));
+                            if (material.TexCoordParams.TryGetValue(MaterialParam.Lightmap, out var lightmapUvSet))
+                                materialBuilder.GetChannel(KnownChannel.Occlusion).Texture.CoordinateSet = lightmapUvSet;
+                        }
+                        break;
                     case MaterialParam.Normal:
                         materialBuilder.WithChannelImage(KnownChannel.Normal, VisitTexture(texParam.Value));
                         break;
