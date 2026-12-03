@@ -49,6 +49,14 @@ internal abstract class BspSceneBuilderBase
     /// <summary>The brush models for <see cref="BspMap.Models"/>. Generations that do not describe their models return none.</summary>
     protected virtual IReadOnlyList<BspModelInfo> GetModelInfos() => Array.Empty<BspModelInfo>();
 
+    /// <summary>Lets a generation add nodes besides the world and the brush entities (Source: static props and model entities).</summary>
+    protected virtual void AddExtraNodes(Scene scene, IReadOnlyList<BspEntity> entities)
+    {
+    }
+
+    /// <summary>The static props for <see cref="BspMap.StaticProps"/>.</summary>
+    protected virtual IReadOnlyList<BspStaticProp> GetStaticProps() => Array.Empty<BspStaticProp>();
+
     /// <summary>Records what a material is used for (flags of the same name are merged: one texture can have several materials).</summary>
     protected void AddMaterialFlags(string? materialName, BspSurfaceFlags flags)
     {
@@ -79,6 +87,8 @@ internal abstract class BspSceneBuilderBase
             }
         }
 
+        AddExtraNodes(scene, entities);
+
         _content.Add(scene);
         FinishLightmapPages();
 
@@ -86,7 +96,7 @@ internal abstract class BspSceneBuilderBase
         var worldspawn = entities.FirstOrDefault(e => e.ClassName.Equals("worldspawn", StringComparison.OrdinalIgnoreCase));
         var sky = worldspawn?.GetString("sky") ?? worldspawn?.GetString("skyname");
         Map = new BspMap(_content, entities, GetModelInfos(), new Dictionary<string, BspSurfaceFlags>(_materialFlags), textureAnimations,
-            string.IsNullOrWhiteSpace(sky) ? null : sky!.Trim(), Transform);
+            string.IsNullOrWhiteSpace(sky) ? null : sky!.Trim(), Transform, GetStaticProps());
         return _content;
     }
 

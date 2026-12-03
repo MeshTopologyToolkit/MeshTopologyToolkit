@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using MeshTopologyToolkit.Viewer.Controls;
 using MeshTopologyToolkit.Viewer.Playback;
+using MeshTopologyToolkit.Viewer.Rendering;
 
 namespace MeshTopologyToolkit.Viewer;
 
@@ -23,9 +24,10 @@ public class SceneViewerWindow : Window
     private AxisConvention _axes;
 
     /// <param name="content">Content as read from the file (not yet converted to glTF space).</param>
-    public SceneViewerWindow(FileContainer? content, int? clip = null, string? path = null, AxisConvention axes = AxisConvention.Auto)
+    public SceneViewerWindow(FileContainer? content, int? clip = null, string? path = null, AxisConvention axes = AxisConvention.Auto, ViewMode mode = ViewMode.Shaded)
     {
         _axes = axes;
+        _view.ViewMode = mode;
         var open = new MenuItem { Header = "_Open model...", HotKey = KeyGesture.Parse("Ctrl+O") };
         open.Click += async (_, _) => await OpenModelAsync();
         _import.HotKey = KeyGesture.Parse("Ctrl+I");

@@ -2,8 +2,11 @@ using Avalonia.Platform.Storage;
 using MeshTopologyToolkit.Ase;
 using MeshTopologyToolkit.Bsp;
 using MeshTopologyToolkit.Collada;
+using MeshTopologyToolkit.Doom;
+using MeshTopologyToolkit.Doom3;
 using MeshTopologyToolkit.Fbx;
 using MeshTopologyToolkit.Gltf;
+using MeshTopologyToolkit.Lwo;
 using MeshTopologyToolkit.Stl;
 using MeshTopologyToolkit.Urho3D;
 
@@ -12,16 +15,28 @@ namespace MeshTopologyToolkit.Viewer;
 /// <summary>The file formats the viewer reads and writes, and the file dialog filters built from them.</summary>
 public static class ViewerFileFormats
 {
+    static ViewerFileFormats()
+    {
+        // A Doom WAD is a game archive of maps; other .wad files (Half-Life textures) are left alone.
+        DoomWadArchive.Register();
+        // The containers of Doom 3 BFG Edition ("base/_common.resources", "base/maps/alphalabs1.resources").
+        ResourcesArchive.Register();
+    }
+
     private static IFileFormat[] CreateFormats() => new IFileFormat[]
     {
         new GltfFileFormat(),
+        // Doom 3 takes .ase and .lwo files that lie in a game (with its materials); the generic readers take the others.
+        new Doom3FileFormat(),
         new AseFileFormat(),
+        new LwoFileFormat(),
         new StlFileFormat(),
         new ColladaFileFormat(),
         new FbxFileFormat(),
         new Urho3DFileFormat(),
         new Urho3DAnimationFormat(),
         new BspFileFormat(),
+        new DoomFileFormat(),
     };
 
     /// <summary>Reads and writes content in glTF space.</summary>
@@ -32,7 +47,7 @@ public static class ViewerFileFormats
 
     private static readonly string[] ModelSaveExtensions = { ".glb", ".gltf", ".fbx", ".dae", ".mdl", ".ase", ".stl" };
     private static readonly string[] AnimationSaveExtensions = { ".glb", ".gltf", ".fbx", ".ani" };
-    private static readonly string[] ArchiveExtensions = { ".pak", ".pk3" };
+    private static readonly string[] ArchiveExtensions = { ".pak", ".pk3", ".pk4", ".wad", ".vpk", ".resources" };
 
     private static FilePickerFileType Type(string name, params string[] extensions)
         => new FilePickerFileType(name) { Patterns = extensions.Select(e => "*" + e).ToList() };

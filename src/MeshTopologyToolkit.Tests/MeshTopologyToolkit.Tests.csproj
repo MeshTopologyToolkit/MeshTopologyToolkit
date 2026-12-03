@@ -17,6 +17,9 @@
 	<ItemGroup>
 		<ProjectReference Include="..\MeshTopologyToolkit.Ase\MeshTopologyToolkit.Ase.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Bsp\MeshTopologyToolkit.Bsp.csproj" />
+		<ProjectReference Include="..\MeshTopologyToolkit.Doom\MeshTopologyToolkit.Doom.csproj" />
+		<ProjectReference Include="..\MeshTopologyToolkit.Doom3\MeshTopologyToolkit.Doom3.csproj" />
+		<ProjectReference Include="..\MeshTopologyToolkit.Lwo\MeshTopologyToolkit.Lwo.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Collada\MeshTopologyToolkit.Collada.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Fbx\MeshTopologyToolkit.Fbx.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Gltf\MeshTopologyToolkit.Gltf.csproj" />
@@ -29,6 +32,7 @@
 		<ProjectReference Include="..\MeshTopologyToolkit.TrimGenerator\MeshTopologyToolkit.TrimGenerator.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Urho3D\MeshTopologyToolkit.Urho3D.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Viewer.Controls\MeshTopologyToolkit.Viewer.Controls.csproj" />
+		<ProjectReference Include="..\MeshTopologyToolkit.Dds\MeshTopologyToolkit.Dds.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
 	</ItemGroup>
 

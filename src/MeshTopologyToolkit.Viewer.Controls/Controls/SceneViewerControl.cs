@@ -18,7 +18,7 @@ namespace MeshTopologyToolkit.Viewer.Controls;
 
 /// <summary>
 /// OpenGL viewport that shows a <see cref="FileContainer"/>: textured, lit, skinned and animated, with a fly/orbit camera.
-/// Mouse and keyboard are handled by the control itself: RMB + W/A/S/D/Q/E fly, Shift = faster, MMB pan, Alt+LMB orbit,
+/// Mouse and keyboard are handled by the control itself: RMB + W/A/S/D/Q/E fly, Shift = 10x slower, MMB pan, Alt+LMB orbit,
 /// wheel dolly (speed while flying), F frames the model.
 /// </summary>
 public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
@@ -58,6 +58,9 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
 
     /// <summary>Cull back faces of single-sided materials.</summary>
     public bool BackfaceCulling { get; set; }
+
+    /// <summary>How meshes are drawn: shaded, flat (unlit), without textures, or as a wireframe.</summary>
+    public ViewMode ViewMode { get; set; } = ViewMode.Shaded;
 
     /// <summary>The root node being displayed (live: it is the first scene of <see cref="Content"/>).</summary>
     public Node? SceneRoot => _sceneRoot;
@@ -291,6 +294,7 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
             Height = height,
             ClearColor = ClearColor,
             BackfaceCulling = BackfaceCulling,
+            ViewMode = ViewMode,
             ShowBones = ShowBones,
             ShowAxes = ShowAxes,
             PixelScale = (float)scaling,

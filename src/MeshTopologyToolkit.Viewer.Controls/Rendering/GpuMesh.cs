@@ -9,6 +9,8 @@ public sealed unsafe class GpuMesh : IDisposable
     private readonly uint _vao;
     private readonly uint _vbo;
     private readonly uint _ibo;
+    private uint _wireIbo;
+    private WireframeData? _wireframe;
 
     public GpuMesh(GlContext ctx, MeshVertexData data)
     {
@@ -51,6 +53,37 @@ public sealed unsafe class GpuMesh : IDisposable
 
     public void Bind() => _ctx.Gl.BindVertexArray(_vao);
 
+    /// <summary>
+    /// Draws the edges of the triangles of one draw call (an index into <see cref="MeshVertexData.Draws"/>). The mesh must be bound.
+    /// Lines are used instead of a polygon mode so this works on every GL flavour.
+    /// </summary>
+    public void DrawWireframe(int drawIndex)
+    {
+        var gl = _ctx.Gl;
+        if (_wireframe == null)
+        {
+            _wireframe = Data.BuildWireframe();
+            if (_wireframe.Indices.Length > 0)
+            {
+                _wireIbo = gl.GenBuffer();
+                gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _wireIbo);
+                fixed (int* i = _wireframe.Indices)
+                    gl.BufferData(BufferTargetARB.ElementArrayBuffer, (nuint)(_wireframe.Indices.Length * sizeof(int)), i, BufferUsageARB.StaticDraw);
+            }
+        }
+
+        if (_wireIbo == 0 || drawIndex < 0 || drawIndex >= _wireframe.Ranges.Length)
+            return;
+        var range = _wireframe.Ranges[drawIndex];
+        if (range.IndexCount <= 0)
+            return;
+
+        // The element buffer binding is part of the VAO state: switch to the edge buffer for this draw and back afterwards.
+        gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _wireIbo);
+        gl.DrawElements(PrimitiveType.Lines, (uint)range.IndexCount, DrawElementsType.UnsignedInt, (void*)(range.StartIndex * sizeof(int)));
+        gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ibo);
+    }
+
     /// <summary>Draws one range. The mesh must be bound.</summary>
     public void Draw(in MeshDrawRange range)
     {
@@ -78,5 +111,7 @@ public sealed unsafe class GpuMesh : IDisposable
         _ctx.Gl.DeleteVertexArray(_vao);
         _ctx.Gl.DeleteBuffer(_vbo);
         _ctx.Gl.DeleteBuffer(_ibo);
+        if (_wireIbo != 0)
+            _ctx.Gl.DeleteBuffer(_wireIbo);
     }
 }

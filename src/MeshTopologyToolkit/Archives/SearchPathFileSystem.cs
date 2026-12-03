@@ -62,6 +62,15 @@ namespace MeshTopologyToolkit.Archives
             }
         }
 
+        private sealed class NestedMount : Mount
+        {
+            private readonly SearchPathFileSystem _inner;
+            public NestedMount(SearchPathFileSystem inner) { _inner = inner; }
+            public override IFileSystemEntry? Find(string path) => _inner.Find(path);
+            public override IEnumerable<IFileSystemEntry> FindAll(string extension) => _inner.FindAllByExtension(extension);
+            public override IEnumerable<IFileSystemEntry> FindInDirectory(string directory, string extension) => _inner.FindInDirectory(directory, extension);
+        }
+
         private readonly List<Mount> _mounts = new List<Mount>();
         private readonly List<IArchive> _owned = new List<IArchive>();
 
@@ -73,6 +82,16 @@ namespace MeshTopologyToolkit.Archives
         {
             _mounts.Add(new ArchiveMount(archive));
             if (takeOwnership) _owned.Add(archive);
+        }
+
+        /// <summary>
+        /// Mounts another search path as one mount that overrides everything mounted before it. The other search path stays owned by its creator
+        /// (it must outlive this one); disposing this object does not dispose it.
+        /// </summary>
+        public void MountSearchPath(SearchPathFileSystem other)
+        {
+            if (other == null) throw new ArgumentNullException(nameof(other));
+            _mounts.Add(new NestedMount(other));
         }
 
         /// <summary>Finds a file, searching the latest mount first. Returns null when missing.</summary>
@@ -137,7 +156,27 @@ namespace MeshTopologyToolkit.Archives
                 try { MountArchive(ZipArchiveAdapter.Open(pk3), true); } catch (InvalidDataException) { }
             }
 
+            foreach (var vpk in Directory.EnumerateFiles(directory, "*_dir.vpk").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            {
+                try { MountArchive(VpkArchive.Open(vpk), true); } catch (InvalidDataException) { }
+            }
+
             MountDirectory(directory);
+        }
+
+        /// <summary>Opens a VPK ("name_dir.vpk" or "name.vpk" for a single file archive) and mounts it. Returns false when the file is missing or not a VPK.</summary>
+        public bool MountVpk(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return false;
+                MountArchive(VpkArchive.Open(path), true);
+                return true;
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
         }
 
         public void Dispose()

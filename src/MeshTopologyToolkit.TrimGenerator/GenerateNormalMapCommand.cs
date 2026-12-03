@@ -1,3 +1,4 @@
+using MeshTopologyToolkit.Dds;
 ﻿using Cocona;
 using System.Numerics;
 
@@ -50,7 +51,7 @@ namespace MeshTopologyToolkit.TrimGenerator
                     h = Math.Max(1, h / 2);
                 }
 
-                new UncompressedDDSImageFormat(false).TryWrite(new FileSystemEntry(output), mips);
+                new DdsImageFormat(false).TryWrite(new FileSystemEntry(output), mips);
             }
             else
             {

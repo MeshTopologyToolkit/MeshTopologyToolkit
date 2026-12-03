@@ -5,7 +5,7 @@ namespace MeshTopologyToolkit.Viewer.Camera;
 /// <summary>
 /// Camera controlled like the Unity editor's Scene view (ported from Toe.Engine's SceneViewCamera).
 /// <list type="bullet">
-/// <item>Right mouse + mouse: look around; + W/A/S/D/Q/E: fly (Shift is faster, the speed ramps up while moving, the wheel changes the base speed).</item>
+/// <item>Right mouse + mouse: look around; + W/A/S/D/Q/E: fly (Shift is 10x slower, the speed ramps up while moving, the wheel changes the base speed).</item>
 /// <item>Middle mouse drag: pan. Wheel: zoom toward the pivot.</item>
 /// <item>Alt + left mouse drag: orbit around the pivot. Alt + right mouse drag: zoom.</item>
 /// <item>F: frame the bounds last given to <see cref="FrameBounds"/>.</item>
@@ -57,8 +57,8 @@ public sealed class SceneViewCamera
     /// <summary>Radians of rotation per pixel of mouse movement.</summary>
     public float LookSensitivity { get; set; } = 0.003f;
 
-    /// <summary>Speed multiplier while Shift is held.</summary>
-    public float FastFactor { get; set; } = 3f;
+    /// <summary>Speed multiplier while Shift is held (for precise positioning): 0.1 is ten times slower.</summary>
+    public float SlowFactor { get; set; } = 0.1f;
 
     /// <summary>Speed multiplier reached after flying for a while without stopping.</summary>
     public float MaxAcceleration { get; set; } = 4f;
@@ -240,7 +240,7 @@ public sealed class SceneViewCamera
 
         _movingTime += deltaSeconds;
         float ramp = 1f + (MaxAcceleration - 1f) * Math.Clamp(_movingTime / RampSeconds, 0f, 1f);
-        float speed = BaseSpeed * ramp * (input.IsKeyDown(ViewKey.Shift) ? FastFactor : 1f);
+        float speed = BaseSpeed * ramp * (input.IsKeyDown(ViewKey.Shift) ? SlowFactor : 1f);
         Position += Vector3.Transform(Vector3.Normalize(move), Rotation) * (speed * deltaSeconds);
     }
 

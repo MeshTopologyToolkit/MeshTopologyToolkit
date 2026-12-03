@@ -133,16 +133,17 @@ public class SceneViewCameraTests
     }
 
     [Fact]
-    public void ShiftMultipliesSpeed()
+    public void ShiftSlowsTheCameraDownTenTimes()
     {
-        var (slow, slowInput) = Flying(ViewKey.W);
-        var (fast, fastInput) = Flying(ViewKey.W, ViewKey.Shift);
+        var (normal, normalInput) = Flying(ViewKey.W);
+        var (slow, slowInput) = Flying(ViewKey.W, ViewKey.Shift);
+        Assert.Equal(0.1f, slow.SlowFactor);
         for (int i = 0; i < 5; i++)
         {
+            Step(normal, normalInput);
             Step(slow, slowInput);
-            Step(fast, fastInput);
         }
-        Assert.Equal(slow.Position.Length() * fast.FastFactor, fast.Position.Length(), 3);
+        Assert.Equal(normal.Position.Length() * 0.1f, slow.Position.Length(), 3);
     }
 
     [Fact]

@@ -3,13 +3,13 @@
 namespace MeshTopologyToolkit.Bsp;
 
 /// <summary>
-/// Reader for Quake 1 (version 29, BSP2, 2PSB), Half-Life (version 30) and Quake II (IBSP/QBSP 38) and Quake III (IBSP 46/47) BSP maps.
+/// Reader for Quake 1 (version 29, BSP2, 2PSB), Half-Life (version 30) and Quake II (IBSP/QBSP 38), Quake III (IBSP 46/47) and Source engine (VBSP 19/20, Counter-Strike: Source) BSP maps.
 /// Geometry is returned in map space; <see cref="FileContainer.FileToGltfTransform"/> converts Z-up map units to Y-up metres.
 /// </summary>
 public class BspFileFormat : IFileFormat
 {
     static readonly SupportedExtension[] _extensions = new[] {
-        new SupportedExtension("Quake / Half-Life / Quake II / Quake III BSP", ".bsp"),
+        new SupportedExtension("Quake / Half-Life / Quake II / Quake III / Source BSP", ".bsp"),
     };
 
     public BspFileFormat() : this(new BspReadOptions())
@@ -62,7 +62,17 @@ public class BspFileFormat : IFileFormat
 
         BspData? bsp = null;
         Q3BspData? q3 = null;
-        if (Q3BspData.IsQuake3(raw))
+        VbspData? source = null;
+        if (VbspData.IsSource(raw))
+        {
+            if (!VbspData.TryParse(raw, out var parsedSource, out var sourceError))
+            {
+                System.Diagnostics.Debug.WriteLine($"BSP: {sourceError}");
+                return false;
+            }
+            source = parsedSource;
+        }
+        else if (Q3BspData.IsQuake3(raw))
         {
             if (!Q3BspData.TryParse(raw, out var parsedQ3, out var q3Error))
             {
@@ -82,13 +92,28 @@ public class BspFileFormat : IFileFormat
         }
 
         var ownedSearch = Options.SearchPath == null ? BuildSearchPath(entry) : null;
+        SearchPathFileSystem? withPakfile = null;
         try
         {
             var search = Options.SearchPath ?? ownedSearch!;
             var mapName = System.IO.Path.GetFileNameWithoutExtension(entry.Name);
-            BspSceneBuilderBase builder = q3 != null
-                ? new Quake3SceneBuilder(q3, Options, search, mapName, entry)
-                : new BspSceneBuilder(bsp!, Options, search, mapName, entry);
+            BspSceneBuilderBase builder;
+            if (source != null)
+            {
+                // The map carries its own materials and textures in an embedded ZIP that overrides the game files.
+                withPakfile = new SearchPathFileSystem();
+                withPakfile.MountSearchPath(search);
+                MountPakfile(withPakfile, source.Pakfile);
+                builder = new SourceSceneBuilder(source, Options, withPakfile, mapName, entry);
+            }
+            else if (q3 != null)
+            {
+                builder = new Quake3SceneBuilder(q3, Options, search, mapName, entry);
+            }
+            else
+            {
+                builder = new BspSceneBuilder(bsp!, Options, search, mapName, entry);
+            }
             builder.Transform = FormatToGltfTransform;
             var content = builder.Build();
             content.FileToGltfTransform = FormatToGltfTransform;
@@ -97,7 +122,21 @@ public class BspFileFormat : IFileFormat
         }
         finally
         {
+            withPakfile?.Dispose();
             ownedSearch?.Dispose();
+        }
+    }
+
+    private static void MountPakfile(SearchPathFileSystem search, byte[] pakfile)
+    {
+        if (pakfile.Length < 22) return;
+        try
+        {
+            search.MountArchive(new ZipArchiveAdapter(new MemoryStream(pakfile, false), false, "pakfile"), true);
+        }
+        catch (InvalidDataException)
+        {
+            // A damaged pakfile only loses the custom materials.
         }
     }
 
@@ -113,6 +152,13 @@ public class BspFileFormat : IFileFormat
     private SearchPathFileSystem BuildSearchPath(IFileSystemEntry entry)
     {
         var search = new SearchPathFileSystem();
+
+        // Source: the game's gameinfo.txt says which VPK archives and folders to mount (cstrike and the shared hl2 content).
+        string? sourceGameDirectory = null;
+        if (entry is FileSystemEntry mapFile)
+            sourceGameDirectory = SourceGameInfo.FindGameDirectory(System.IO.Path.GetDirectoryName(mapFile.FullName));
+        if (sourceGameDirectory != null)
+            SourceGameInfo.Mount(search, sourceGameDirectory);
 
         foreach (var dir in Options.GameDirectories)
             search.AddGameDirectory(dir);
@@ -138,7 +184,12 @@ public class BspFileFormat : IFileFormat
             start = System.IO.Path.GetDirectoryName(start);
         }
         foreach (var dir in dirs)
+        {
+            // The game directory of a Source game was mounted through gameinfo.txt, in its own order.
+            if (sourceGameDirectory != null && string.Equals(System.IO.Path.GetFullPath(dir), System.IO.Path.GetFullPath(sourceGameDirectory), StringComparison.OrdinalIgnoreCase))
+                continue;
             search.AddGameDirectory(dir);
+        }
 
         if (entry is ArchiveFileSystemEntry archiveEntry)
             search.MountArchive(archiveEntry.Archive);

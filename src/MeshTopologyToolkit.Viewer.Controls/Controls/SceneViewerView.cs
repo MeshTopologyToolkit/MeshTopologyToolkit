@@ -4,12 +4,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using MeshTopologyToolkit.Viewer.Playback;
+using MeshTopologyToolkit.Viewer.Rendering;
 
 namespace MeshTopologyToolkit.Viewer.Controls;
 
 /// <summary>
 /// A <see cref="SceneViewerControl"/> with a slim control bar: animation clip, play/pause, time scrubber, loop, speed,
-/// and toggles for the light, bone overlay and back-face culling.
+/// the render mode, and toggles for the bone overlay, axes and back-face culling.
 /// </summary>
 public class SceneViewerView : UserControl
 {
@@ -26,11 +27,23 @@ public class SceneViewerView : UserControl
     private bool _updatingUi;
 
     private static readonly double[] Speeds = { 0.25, 0.5, 1, 2 };
+    private static readonly ViewMode[] ViewModeList = Enum.GetValues<ViewMode>();
+    private readonly ComboBox _renderMode = new() { VerticalAlignment = VerticalAlignment.Center };
 
     public SceneViewerView()
     {
-        var light = new CheckBox { Content = "Light", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-        light.IsCheckedChanged += (_, _) => { _viewer.Lighting.Main.Enabled = light.IsChecked == true; _viewer.RequestNextFrameRendering(); };
+        _renderMode.ItemsSource = ViewModeList.Select(m => m.Describe()).ToList();
+        _renderMode.SelectedIndex = Array.IndexOf(ViewModeList, _viewer.ViewMode);
+        _renderMode.SelectionChanged += (_, _) =>
+        {
+            if (_renderMode.SelectedIndex < 0) return;
+            _viewer.ViewMode = ViewModeList[_renderMode.SelectedIndex];
+            _viewer.RequestNextFrameRendering();
+        };
+        var renderLabel = new TextBlock { Text = "Render:", VerticalAlignment = VerticalAlignment.Center };
+        var renderPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        renderPanel.Children.Add(renderLabel);
+        renderPanel.Children.Add(_renderMode);
         var bones = new CheckBox { Content = "Bones", IsChecked = false, VerticalAlignment = VerticalAlignment.Center };
         bones.IsCheckedChanged += (_, _) => { _viewer.ShowBones = bones.IsChecked == true; _viewer.RequestNextFrameRendering(); };
         var axes = new CheckBox { Content = "Axes", IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
@@ -88,7 +101,7 @@ public class SceneViewerView : UserControl
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(8, 4) };
         bar.Children.Add(_animationBar);
-        bar.Children.Add(light);
+        bar.Children.Add(renderPanel);
         bar.Children.Add(bones);
         bar.Children.Add(axes);
         bar.Children.Add(cull);
@@ -111,6 +124,18 @@ public class SceneViewerView : UserControl
 
     /// <summary>The viewport, for camera, lighting and content access.</summary>
     public SceneViewerControl Viewer => _viewer;
+
+    /// <summary>How meshes are drawn; keeps the selection in the control bar in step.</summary>
+    public ViewMode ViewMode
+    {
+        get => _viewer.ViewMode;
+        set
+        {
+            _viewer.ViewMode = value;
+            _renderMode.SelectedIndex = Array.IndexOf(ViewModeList, value);
+            _viewer.RequestNextFrameRendering();
+        }
+    }
 
     private void OnContentChanged()
     {

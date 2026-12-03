@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Cocona;
+using MeshTopologyToolkit.Viewer.Rendering;
 
 namespace MeshTopologyToolkit.Viewer;
 
@@ -7,7 +8,7 @@ class Program
 {
     public static void Main(string[] args)
     {
-        CoconaLiteApp.Run((string? input, int? clip, AxisConvention axes = AxisConvention.Auto) =>
+        CoconaLiteApp.Run((string? input, int? clip, AxisConvention axes = AxisConvention.Auto, ViewMode mode = ViewMode.Shaded) =>
         {
             FileContainer? content = null;
             if (!string.IsNullOrEmpty(input))
@@ -30,7 +31,7 @@ class Program
                 content = read;
             }
 
-            return AppBuilder.Configure(() => new App(content, clip, input, axes))
+            return AppBuilder.Configure(() => new App(content, clip, input, axes, mode))
                 .UsePlatformDetect()
                 .With(new Win32PlatformOptions
                 {

@@ -31,10 +31,13 @@ public class BspLocalGameTests
     {
         Assert.NotEmpty(content.Scenes);
         Assert.NotEmpty(content.Meshes);
-        int triangles = 0, wrongWinding = 0, measured = 0;
+        int triangles = 0, wrongWinding = 0, measured = 0, propWrong = 0, propMeasured = 0;
         foreach (var m in content.Meshes)
         {
             var mesh = Assert.IsType<UnifiedIndexedMesh>(m);
+            // Source studio models ("models/...") keep the art's own normals: foliage shades with up-pointing normals and
+            // some props are modelled mirrored, so they get a looser check than the map geometry.
+            var isProp = mesh.Name != null && mesh.Name.StartsWith("models/", StringComparison.Ordinal);
             Assert.True(mesh.TryGetAttribute<Vector3>(MeshAttributeKey.Position, out var positions));
             Assert.True(mesh.TryGetAttribute<Vector3>(MeshAttributeKey.Normal, out var normals));
             Assert.True(mesh.TryGetAttribute<Vector2>(MeshAttributeKey.TexCoord, out var uvs));
@@ -44,13 +47,15 @@ public class BspLocalGameTests
             {
                 var n = Vector3.Cross(positions[mesh.Indices[i + 1]] - positions[mesh.Indices[i]], positions[mesh.Indices[i + 2]] - positions[mesh.Indices[i]]);
                 if (n.LengthSquared() < 1.0f) continue; // skip slivers
-                ++measured;
-                if (Vector3.Dot(n, normals[mesh.Indices[i]]) < 0) ++wrongWinding;
+                var wrong = Vector3.Dot(n, normals[mesh.Indices[i]]) < 0;
+                if (isProp) { ++propMeasured; if (wrong) ++propWrong; }
+                else { ++measured; if (wrong) ++wrongWinding; }
             }
             triangles += mesh.Indices.Count / 3;
         }
         Assert.True(triangles > 0, $"{name}: no triangles");
         Assert.True(wrongWinding <= measured / 100, $"{name}: {wrongWinding}/{measured} triangles have the wrong winding");
+        Assert.True(propWrong <= propMeasured / 10, $"{name}: {propWrong}/{propMeasured} prop triangles have the wrong winding");
         Assert.NotNull(content.FileToGltfTransform);
     }
 
@@ -162,6 +167,66 @@ public class BspLocalGameTests
         _output.WriteLine($"Read {maps} Quake II maps ({withLightmaps} with lightmaps) from {folder}.");
         Assert.True(maps >= minimumMaps);
         Assert.True(withLightmaps >= maps * 3 / 4);
+    }
+
+    /// <summary>Finds an installed Steam game: MTT_CSS_DIR style override first, then the default Steam folder, then every library listed in libraryfolders.vdf.</summary>
+    private static string? FindSteamGame(string environmentVariable, string folder, string requiredSubfolder)
+    {
+        var dir = Environment.GetEnvironmentVariable(environmentVariable);
+        if (!string.IsNullOrEmpty(dir)) return Directory.Exists(dir) ? dir : null;
+
+        var libraries = new List<string> { @"C:\Program Files (x86)\Steam" };
+        var vdf = Path.Combine(libraries[0], "steamapps", "libraryfolders.vdf");
+        if (File.Exists(vdf))
+        {
+            foreach (var line in File.ReadAllLines(vdf))
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(line, "\"path\"\\s+\"([^\"]+)\"");
+                if (match.Success) libraries.Add(match.Groups[1].Value.Replace(@"\\", @"\"));
+            }
+        }
+        foreach (var library in libraries)
+        {
+            var candidate = Path.Combine(library, "steamapps", "common", folder);
+            // A library can hold a leftover folder of an uninstalled game: look for real content.
+            if (Directory.Exists(Path.Combine(candidate, requiredSubfolder))) return candidate;
+        }
+        return null;
+    }
+
+    [Fact]
+    public void ReadsCounterStrikeSourceMaps()
+    {
+        var css = FindSteamGame("MTT_CSS_DIR", "Counter-Strike Source", Path.Combine("cstrike", "maps"));
+        var maps = css == null ? null : Path.Combine(css, "cstrike", "maps");
+        if (maps == null || !Directory.Exists(maps))
+        {
+            _output.WriteLine($"Counter-Strike: Source is not installed (looked at '{css}'); skipping.");
+            return;
+        }
+
+        int count = 0;
+        // test_hardware and test_speakers are hidden developer maps (see gameinfo.txt) that use unfinished placeholder materials.
+        foreach (var file in Directory.EnumerateFiles(maps, "*.bsp").Where(f => !Path.GetFileName(f).StartsWith("test_", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f))
+        {
+            var format = new BspFileFormat();
+            Assert.True(format.TryReadMap(new FileSystemEntry(file), out var map), file);
+            var content = map.Content;
+            AssertHealthy(file, content);
+
+            var name = Path.GetFileName(file);
+            Assert.Contains(content.Textures, t => t.FileSystemEntry?.Name.Contains("_lightmap") == true);
+
+            var missing = content.Materials.Count(m => m.TextureParams.Values.Any(t => t.FileSystemEntry?.Name == "missing.png"));
+            var propNodes = content.Scenes[0].Children.Count(n => n.Name.StartsWith("prop_static_"));
+            _output.WriteLine($"{name}: {content.Meshes.Count} meshes, {content.Materials.Count} materials ({missing} missing), " +
+                              $"{map.StaticProps.Count} static props ({propNodes} with geometry), {map.Entities.Count} entities");
+            Assert.True(missing <= Math.Max(1, content.Materials.Count / 20), $"{name}: {missing}/{content.Materials.Count} materials are missing");
+            if (map.StaticProps.Count > 0)
+                Assert.True(propNodes >= map.StaticProps.Count * 9 / 10, $"{name}: only {propNodes}/{map.StaticProps.Count} static props have geometry");
+            ++count;
+        }
+        Assert.True(count >= 15);
     }
 
     [Fact]

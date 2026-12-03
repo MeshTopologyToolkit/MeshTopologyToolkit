@@ -33,6 +33,14 @@ public class AseFileFormatTests
         Assert.True(fileFormat.TryRead(StreamFileSystemEntry.FromEmbeddedResource(resourceName), out var content));
         Assert.NotNull(content);
 
-        fileFormat.TryWrite(new FileSystemEntry(Path.GetFileNameWithoutExtension(fileName) + ".ase"), content);
+        var output = new FileSystemEntry(Path.GetFileNameWithoutExtension(fileName) + ".ase");
+        Assert.True(fileFormat.TryWrite(output, content));
+
+        // The written file reads back with the same number of objects that have a mesh, and the same number of triangles.
+        Assert.True(fileFormat.TryRead(output, out var readBack));
+        var written = content.Scenes.SelectMany(s => s.VisitAllChildren()).Where(n => n.Mesh != null).ToList();
+        var read = readBack.Scenes.SelectMany(s => s.VisitAllChildren()).Where(n => n.Mesh != null).ToList();
+        Assert.Equal(written.Count, read.Count);
+        Assert.Equal(written.Sum(n => n.Mesh!.Mesh.DrawCalls.Sum(d => d.GetFaces().Count())), read.Sum(n => n.Mesh!.Mesh.DrawCalls.Sum(d => d.GetFaces().Count())));
     }
 }

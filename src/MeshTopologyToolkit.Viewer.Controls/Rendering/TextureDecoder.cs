@@ -1,3 +1,4 @@
+using MeshTopologyToolkit.Dds;
 using System.Numerics;
 
 namespace MeshTopologyToolkit.Viewer.Rendering;
@@ -49,7 +50,7 @@ public static class TextureDecoder
     {
         try
         {
-            if (new ImageFormatCollection(new UncompressedDDSImageFormat()).TryRead(entry, out var image) && image.Count > 0)
+            if (new ImageFormatCollection(new DdsImageFormat()).TryRead(entry, out var image) && image.Count > 0)
                 return ToRgba8(image[0]);
         }
         catch (Exception e)

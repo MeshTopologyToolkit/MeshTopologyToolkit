@@ -21,6 +21,9 @@ public sealed class RenderFrame
     /// <summary>Cull back faces of single-sided materials (off by default: not every file format has consistent winding).</summary>
     public bool BackfaceCulling { get; set; }
 
+    /// <summary>Shaded, flat, without textures or as a wireframe.</summary>
+    public ViewMode ViewMode { get; set; } = ViewMode.Shaded;
+
     /// <summary>Draw the joints of every skin as lines on top of the scene.</summary>
     public bool ShowBones { get; set; }
 
@@ -54,6 +57,8 @@ public sealed class SceneRenderer : IDisposable
     {
         public RenderItem Item;
         public MeshDrawRange Range;
+        public int DrawIndex;
+        public bool Wireframe;
         public MaterialDescription Material;
         public ShaderFeature Features;
         public float Depth;
@@ -262,8 +267,10 @@ public sealed class SceneRenderer : IDisposable
             var center = Vector3.Transform(item.LocalCenter, item.Skinned ? Matrix4x4.Identity : world);
             float depth = Vector3.DistanceSquared(center, frame.CameraPosition);
 
-            foreach (var range in item.Gpu.Data.Draws)
+            var draws = item.Gpu.Data.Draws;
+            for (int drawIndex = 0; drawIndex < draws.Count; drawIndex++)
             {
+                var range = draws[drawIndex];
                 var material = range.MaterialIndex >= 0 && range.MaterialIndex < item.Materials.Length
                     ? item.Materials[range.MaterialIndex]
                     : MaterialDescription.Default;
@@ -271,9 +278,12 @@ public sealed class SceneRenderer : IDisposable
                 var features = material.GetFeatures(vertexFeatures, item.Skinned, available);
                 if (!GpuMesh.IsTriangles(range.Topology) || (vertexFeatures & MeshVertexFeatures.Normals) == 0)
                     features |= ShaderFeature.Unlit;
+                features = ViewModes.Apply(features, frame.ViewMode);
 
-                var cmd = new DrawCommand { Item = item, Range = range, Material = material, Features = features, Depth = depth };
-                if (material.AlphaMode == AlphaMode.Blend)
+                bool wireframe = frame.ViewMode == ViewMode.Wireframe && GpuMesh.IsTriangles(range.Topology);
+                var cmd = new DrawCommand { Item = item, Range = range, DrawIndex = drawIndex, Wireframe = wireframe, Material = material, Features = features, Depth = depth };
+                // Edges are drawn opaque: blending lines of a see-through material only makes them harder to read.
+                if (material.AlphaMode == AlphaMode.Blend && frame.ViewMode != ViewMode.Wireframe)
                     _blended.Add(cmd);
                 else
                     _opaque.Add(cmd);
@@ -293,7 +303,7 @@ public sealed class SceneRenderer : IDisposable
         var item = cmd.Item;
         var material = cmd.Material;
 
-        if (frame.BackfaceCulling && !material.DoubleSided)
+        if (frame.BackfaceCulling && !material.DoubleSided && !cmd.Wireframe)
         {
             gl.Enable(EnableCap.CullFace);
             gl.CullFace(TriangleFace.Back);
@@ -330,7 +340,10 @@ public sealed class SceneRenderer : IDisposable
             program.SetVec4Array("uBones", item.BoneFloats, item.SkinMatrices!.Length * 3);
 
         item.Gpu.Bind();
-        item.Gpu.Draw(cmd.Range);
+        if (cmd.Wireframe)
+            item.Gpu.DrawWireframe(cmd.DrawIndex);
+        else
+            item.Gpu.Draw(cmd.Range);
     }
 
     private void BindTexture(ShaderProgram program, ShaderFeature features, ShaderFeature flag, Texture? texture, string uniform, int unit)

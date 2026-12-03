@@ -24,6 +24,12 @@ public sealed class BspReadOptions
     public bool IncludeTriggers { get; set; }
 
     /// <summary>
+    /// Source engine: add the static props ("prop_static_N" nodes) and the model entities ("prop_dynamic", "prop_physics", ...) with their .mdl geometry
+    /// (level of detail 0, first skin family unless the prop selects one). The placements are in <see cref="BspMap.StaticProps"/> either way.
+    /// </summary>
+    public bool IncludeStaticProps { get; set; } = true;
+
+    /// <summary>
     /// Quake 1: give materials an <see cref="MaterialParam.Emissive"/> texture for the palette entries 224 to 254, which the engine draws at full brightness
     /// regardless of the lightmap. Off by default, so the materials stay as they were.
     /// </summary>
@@ -50,6 +56,9 @@ public sealed class BspReadOptions
     /// </summary>
     public SearchPathFileSystem? SearchPath { get; set; }
 
-    /// <summary>Extra game directories (for example the id1 folder) searched for gfx/palette.lmp and WAD files.</summary>
+    /// <summary>
+    /// Extra game directories (for example the id1 folder) searched for gfx/palette.lmp and WAD files.
+    /// For Source maps the game directories (cstrike, hl2) are found through gameinfo.txt above the map; directories listed here are mounted in addition (their *_dir.vpk files too).
+    /// </summary>
     public IList<string> GameDirectories { get; } = new List<string>();
 }

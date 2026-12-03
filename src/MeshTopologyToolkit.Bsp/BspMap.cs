@@ -75,13 +75,41 @@ public sealed class BspTextureAnimation
     public IReadOnlyList<string> AlternateFrames { get; }
 }
 
+/// <summary>A static prop of a Source engine map: a model placed in the world (crates, barrels, vehicles, trees).</summary>
+public sealed class BspStaticProp
+{
+    internal BspStaticProp(string modelPath, Vector3 origin, Vector3 angles, int skin, int solid)
+    {
+        ModelPath = modelPath;
+        Origin = origin;
+        Angles = angles;
+        Skin = skin;
+        Solid = solid;
+    }
+
+    /// <summary>The model file, for example "models/props/cs_assault/crate.mdl".</summary>
+    public string ModelPath { get; }
+
+    /// <summary>Position in map units.</summary>
+    public Vector3 Origin { get; }
+
+    /// <summary>Pitch, yaw and roll in degrees (Source engine convention).</summary>
+    public Vector3 Angles { get; }
+
+    public int Skin { get; }
+
+    /// <summary>The collision type: 0 none, 2 bounding box, 6 vphysics.</summary>
+    public int Solid { get; }
+}
+
 /// <summary>A BSP map read with <see cref="BspFileFormat.TryReadMap"/>: the scene and the data of the map that does not fit in a scene.</summary>
 public sealed class BspMap
 {
     internal BspMap(FileContainer content, IReadOnlyList<BspEntity> entities, IReadOnlyList<BspModelInfo> models,
         IReadOnlyDictionary<string, BspSurfaceFlags> materialFlags, IReadOnlyList<BspTextureAnimation> textureAnimations,
-        string? skyName, SpaceTransform transform)
+        string? skyName, SpaceTransform transform, IReadOnlyList<BspStaticProp> staticProps)
     {
+        StaticProps = staticProps;
         Content = content;
         Entities = entities;
         Models = models;
@@ -104,6 +132,9 @@ public sealed class BspMap
     public IReadOnlyDictionary<string, BspSurfaceFlags> MaterialFlags { get; }
 
     public IReadOnlyList<BspTextureAnimation> TextureAnimations { get; }
+
+    /// <summary>The static props of a Source engine map, in file order (they are also in the scene as "prop_static_N" nodes when <see cref="BspReadOptions.IncludeStaticProps"/> is set). Empty for the other games.</summary>
+    public IReadOnlyList<BspStaticProp> StaticProps { get; }
 
     /// <summary>The sky box name of the worldspawn ("sky" key; Quake looks for gfx/env/&lt;name&gt;rt.tga and its five siblings), or null.</summary>
     public string? SkyName { get; }

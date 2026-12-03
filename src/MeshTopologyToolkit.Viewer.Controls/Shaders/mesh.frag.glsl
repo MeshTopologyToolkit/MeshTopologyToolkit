@@ -83,14 +83,15 @@ mat3 cotangentFrame(vec3 N, vec3 p, vec2 uv)
 void main()
 {
     vec4 base = uBaseColor;
-#ifdef HAS_COLOR
-    base *= vColor;
-#endif
 #ifdef HAS_BASE_TEX
     vec4 texel = texture2D(uBaseTex, BASE_UV);
     base *= vec4(toLinear(texel.rgb), texel.a);
 #else
     base.rgb = toLinear(base.rgb);
+#endif
+#ifdef HAS_COLOR
+    // Vertex color is a linear multiplier (glTF), applied after the base color is linearized so it behaves the same with and without a texture.
+    base *= vColor;
 #endif
 #ifdef ALPHA_MASK
     if (base.a < uAlphaCutoff)

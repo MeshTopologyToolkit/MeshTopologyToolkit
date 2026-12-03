@@ -103,9 +103,67 @@ public sealed class MeshVertexData
         return new MeshVertexData(data, unified.Indices.ToArray(), draws, features, bounds);
     }
 
+    /// <summary>
+    /// Turns every triangle draw into a de-duplicated list of its edges (a <see cref="MeshTopology.LineList"/> over the same vertices),
+    /// for the wireframe view. The result has one range per entry of <see cref="Draws"/>; draws that are not triangles get an empty range.
+    /// </summary>
+    public WireframeData BuildWireframe()
+    {
+        var lines = new List<int>();
+        var ranges = new MeshDrawRange[Draws.Count];
+        var seen = new HashSet<long>();
+        var indices = (IList<int>)Indices;
+
+        for (int i = 0; i < Draws.Count; i++)
+        {
+            var draw = Draws[i];
+            bool triangles = draw.Topology is MeshTopology.TriangleList or MeshTopology.TriangleStrip or MeshTopology.TriangleFan;
+            if (!triangles || draw.StartIndex < 0 || draw.IndexCount <= 0 || draw.StartIndex + draw.IndexCount > Indices.Length)
+            {
+                ranges[i] = new MeshDrawRange(MeshTopology.LineList, 0, 0, draw.MaterialIndex);
+                continue;
+            }
+
+            seen.Clear();
+            int start = lines.Count;
+            void Edge(int a, int b)
+            {
+                if (a == b)
+                    return;
+                long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                if (!seen.Add(key))
+                    return;
+                lines.Add(a);
+                lines.Add(b);
+            }
+
+            foreach (var face in new MeshDrawCall(draw.Topology, draw.StartIndex, draw.IndexCount).GetFaces(indices))
+            {
+                Edge(face.A, face.B);
+                Edge(face.B, face.C);
+                Edge(face.C, face.A);
+            }
+            ranges[i] = new MeshDrawRange(MeshTopology.LineList, start, lines.Count - start, draw.MaterialIndex);
+        }
+        return new WireframeData(lines.ToArray(), ranges);
+    }
+
     private static void Set2(float[] d, int o, Vector2 v) { d[o] = v.X; d[o + 1] = v.Y; }
     private static void Set3(float[] d, int o, Vector3 v) { d[o] = v.X; d[o + 1] = v.Y; d[o + 2] = v.Z; }
     private static void Set4(float[] d, int o, Vector4 v) { d[o] = v.X; d[o + 1] = v.Y; d[o + 2] = v.Z; d[o + 3] = v.W; }
+}
+
+/// <summary>Edge index buffer of a mesh for the wireframe view; <see cref="Ranges"/> is aligned with <see cref="MeshVertexData.Draws"/>.</summary>
+public sealed class WireframeData
+{
+    public WireframeData(int[] indices, MeshDrawRange[] ranges)
+    {
+        Indices = indices;
+        Ranges = ranges;
+    }
+
+    public int[] Indices { get; }
+    public MeshDrawRange[] Ranges { get; }
 }
 
 /// <summary>Which optional vertex attributes a mesh really has (the rest hold neutral defaults).</summary>

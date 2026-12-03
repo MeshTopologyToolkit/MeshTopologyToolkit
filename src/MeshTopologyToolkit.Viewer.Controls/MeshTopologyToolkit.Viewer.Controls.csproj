@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\MeshTopologyToolkit.Dds\MeshTopologyToolkit.Dds.csproj" />
     <ProjectReference Include="..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
     <ProjectReference Include="..\MeshTopologyToolkit.StbImageSharp\MeshTopologyToolkit.StbImageSharp.csproj" />
   </ItemGroup>
