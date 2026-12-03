@@ -280,7 +280,7 @@ model { ""func_static_1"" 1
         options.GameDirectories.Add(Path.Combine(_dir, "pk4game"));
         var format = new Doom3FileFormat(options);
         var pk4 = Path.Combine(baseDir, "pak000.pk4");
-        var entry = ArchivePath.Resolve(pk4 + "\\maps\\test.proc", out var archive);
+        var entry = ArchivePath.Resolve(pk4 + "/maps/test.proc", out var archive);
         using (archive)
         {
             Assert.True(format.TryReadMap(entry, out var map));
@@ -331,7 +331,7 @@ model { ""func_static_1"" 1
 
         ResourcesArchive.Register();
         var format = new Doom3FileFormat();
-        var entry = ArchivePath.Resolve(Path.Combine(baseDir, "maps", "test.resources") + "\\generated\\maps\\game\\test.bproc", out var archive);
+        var entry = ArchivePath.Resolve(Path.Combine(baseDir, "maps", "test.resources") + "/generated/maps/game/test.bproc", out var archive);
         using (archive)
         {
             Assert.True(format.TryReadMap(entry, out var map));

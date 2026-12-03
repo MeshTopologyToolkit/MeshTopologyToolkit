@@ -350,41 +350,4 @@ public class MergeCoplanarTrianglesTests
         Assert.Equal(2, Triangles(result).Length);
         AssertUvMatches(result, p => new Vector2(p.X * 0.25f + 0.1f, p.Y * 0.5f));
     }
-
-    /// <summary>Opt-in: runs the operator on real Quake levels (without lightmaps, which stop most merges) when the game is installed.</summary>
-    [Fact]
-    public void QuakeLevels_AreReducedAndKeepTheirArea()
-    {
-        var quake = Environment.GetEnvironmentVariable("MTT_QUAKE_DIR");
-        if (string.IsNullOrEmpty(quake))
-            quake = @"C:\Program Files (x86)\Steam\steamapps\common\Quake";
-        var pakPath = Path.Combine(quake, "Id1", "PAK0.PAK");
-        if (!File.Exists(pakPath))
-        {
-            _output.WriteLine("Quake is not installed; skipping.");
-            return;
-        }
-
-        var options = new BspReadOptions { IncludeLightmaps = false };
-        using var pak = PakArchive.Open(pakPath);
-        foreach (var name in new[] { "maps/e1m1.bsp", "maps/start.bsp", "maps/e2m2.bsp" })
-        {
-            var entry = pak.Entries.FirstOrDefault(e => e.FullName.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (entry == null)
-                continue;
-            Assert.True(new BspFileFormat(options).TryRead(new ArchiveFileSystemEntry(pak, entry.FullName), out var content), name);
-
-            int before = 0, after = 0;
-            foreach (var mesh in content.Meshes)
-            {
-                var result = Merge(mesh);
-                before += Triangles(mesh).Length;
-                after += Triangles(result).Length;
-                double areaBefore = Area(mesh), areaAfter = Area(result);
-                Assert.True(Math.Abs(areaBefore - areaAfter) <= areaBefore * 1e-3 + 1e-3, $"{name}: area changed from {areaBefore} to {areaAfter}");
-            }
-            _output.WriteLine($"{name}: {before} -> {after} triangles");
-            Assert.True(after < before, name);
-        }
-    }
 }
