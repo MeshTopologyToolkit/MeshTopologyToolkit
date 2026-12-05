@@ -28,6 +28,13 @@ namespace MeshTopologyToolkit.Gltf
 
             Vertices = remappedIndices.Select(_ => new CustomVertexBuilder(sourceMesh, _, skinned)).ToList();
 
+            // Every primitive of a mesh has the same morph targets, even those that do not move any of its vertices.
+            if (sourceMesh.MorphTargets.Count > 0)
+            {
+                var sourceVertices = remappedIndices.ToList();
+                MorphTargets = sourceMesh.MorphTargets.Select(target => (IPrimitiveMorphTargetReader)new CustomMorphTargetReader(target, Vertices, sourceVertices)).ToList();
+            }
+
             switch (drawCall.Type)
             {
                 case MeshTopology.TriangleList:

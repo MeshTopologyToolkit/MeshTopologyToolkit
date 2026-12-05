@@ -51,20 +51,24 @@ jobs:
           dotnet pack "src/MeshTopologyToolkit/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Ase/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Bsp/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Collada/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Dds/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Doom/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Doom3/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.Dds/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Fbx/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Gltf/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Lwo/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Obj/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.Stl/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.Gltf/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.Svg/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.Urho3D/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.StbImageSharp/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Off/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Rigging/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.SharpEXR/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.StbImageSharp/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Stl/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Svg/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.SystemDrawing/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.TrimGenerator/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.Fbx/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Urho3D/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/MeshTopologyToolkit.Viewer/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
 
       # 6 Upload packages as artifacts for debugging or inspection
       - name: Upload .nupkg artifacts

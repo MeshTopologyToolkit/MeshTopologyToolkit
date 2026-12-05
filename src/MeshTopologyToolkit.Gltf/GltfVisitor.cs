@@ -143,9 +143,9 @@ namespace MeshTopologyToolkit.Gltf
         private Animation VisitAnimation(SharpGLTF.Schema2.Animation gltfAnimation)
         {
             var animation = new Animation(gltfAnimation.Name);
-            // Morph target weight and animation pointer channels are not supported and are skipped.
+            // Animation pointer channels are not supported and are skipped.
             var targets = gltfAnimation.Channels
-                .Where(c => c.TargetNode != null && (c.TargetNodePath == PropertyPath.translation || c.TargetNodePath == PropertyPath.rotation || c.TargetNodePath == PropertyPath.scale))
+                .Where(c => c.TargetNode != null && (c.TargetNodePath == PropertyPath.translation || c.TargetNodePath == PropertyPath.rotation || c.TargetNodePath == PropertyPath.scale || c.TargetNodePath == PropertyPath.weights))
                 .Select(c => c.TargetNode)
                 .Distinct();
             foreach (var gltfNode in targets)
@@ -156,11 +156,38 @@ namespace MeshTopologyToolkit.Gltf
                     Translation = VisitCurve(samplers.Translation, AnimationCurve.CreateVector3),
                     Rotation = VisitCurve(samplers.Rotation, AnimationCurve.CreateQuaternion),
                     Scale = VisitCurve(samplers.Scale, AnimationCurve.CreateVector3),
+                    MorphWeights = VisitMorphWeights(samplers.GetMorphingSampler<float[]>()),
                 };
-                if (track.Translation != null || track.Rotation != null || track.Scale != null)
+                if (track.Translation != null || track.Rotation != null || track.Scale != null || track.MorphWeights != null)
                     animation.Tracks.Add(track);
             }
             return animation;
+        }
+
+        private static MorphWeightCurve? VisitMorphWeights(IAnimationSampler<float[]>? sampler)
+        {
+            if (sampler == null)
+                return null;
+
+            var curve = new MorphWeightCurve();
+            switch (sampler.InterpolationMode)
+            {
+                case AnimationInterpolationMode.STEP:
+                    curve.Interpolation = AnimationInterpolation.Step;
+                    foreach (var (time, value) in sampler.GetLinearKeys())
+                        curve.Add(time, (float[])value.Clone());
+                    break;
+                case AnimationInterpolationMode.CUBICSPLINE:
+                    // Cubic spline weights are read as their values at the keys and played back linearly.
+                    foreach (var (time, (_, value, _)) in sampler.GetCubicKeys())
+                        curve.Add(time, (float[])value.Clone());
+                    break;
+                default:
+                    foreach (var (time, value) in sampler.GetLinearKeys())
+                        curve.Add(time, (float[])value.Clone());
+                    break;
+            }
+            return curve.Keys.Count > 0 ? curve : null;
         }
 
         private AnimationCurve<T>? VisitCurve<T>(IAnimationSampler<T>? sampler, Func<AnimationInterpolation, AnimationCurve<T>> createCurve) where T : struct
@@ -370,6 +397,17 @@ namespace MeshTopologyToolkit.Gltf
 
             int numIndices = 0;
 
+            // Morph target deltas have one element per index, in the order of the primitives' indices, so the position and normal
+            // attributes of such a mesh keep one element per index too (they are not welded).
+            int numMorphTargets = sourceMesh.Primitives.Max(p => p.MorphTargetsCount);
+            var positionDeltas = new List<ListMeshVertexAttribute<Vector3>>();
+            var normalDeltas = new List<ListMeshVertexAttribute<Vector3>>();
+            for (int t = 0; t < numMorphTargets; t++)
+            {
+                positionDeltas.Add(new ListMeshVertexAttribute<Vector3>());
+                normalDeltas.Add(new ListMeshVertexAttribute<Vector3>());
+            }
+
             for (int primitiveIndex = 0; primitiveIndex < sourceMesh.Primitives.Count; primitiveIndex++)
             {
                 MeshPrimitive? prim = sourceMesh.Primitives[primitiveIndex];
@@ -405,7 +443,7 @@ namespace MeshTopologyToolkit.Gltf
                     }
                     else
                     {
-                        adapter.CreateMeshVertexAttribute();
+                        adapter.CreateMeshVertexAttribute(numMorphTargets > 0 && (adapter.OriginalKey == "POSITION" || adapter.OriginalKey == "NORMAL"));
                         // An attribute the earlier primitives did not have: they get its neutral value.
                         adapter.AddDefaultValues(numIndices);
                         mesh.AddAttribute(adapter.AttributeKey, adapter.MeshVertexAttribute!, adapter.MeshVertexAttributeIndices!);
@@ -424,11 +462,28 @@ namespace MeshTopologyToolkit.Gltf
                 int pimStartIndex = numIndices;
                 var primIndexAccessor = prim.GetIndexAccessor();
                 IReadOnlyList<uint> indexAccessor = (primIndexAccessor != null) ? primIndexAccessor.AsIndicesArray() : Enumerable.Range(0, prim.GetVertexAccessor("POSITION").Count).Select(_ => (uint)_).ToList();
+                // The offsets this primitive gives each target; a target it does not have, or does not move positions or normals with, adds zeros.
+                var primPositionDeltas = new SharpGLTF.Memory.IAccessorArray<Vector3>?[numMorphTargets];
+                var primNormalDeltas = new SharpGLTF.Memory.IAccessorArray<Vector3>?[numMorphTargets];
+                for (int t = 0; t < prim.MorphTargetsCount; t++)
+                {
+                    var targetAccessors = prim.GetMorphTargetAccessors(t);
+                    if (targetAccessors.TryGetValue("POSITION", out var positionAccessor))
+                        primPositionDeltas[t] = positionAccessor.AsVector3Array();
+                    if (targetAccessors.TryGetValue("NORMAL", out var normalAccessor))
+                        primNormalDeltas[t] = normalAccessor.AsVector3Array();
+                }
+
                 foreach (var primIndex in indexAccessor)
                 {
                     foreach (var meshAdapter in meshAdapters)
                     {
                         meshAdapter.Value.AddValueByIndex(primIndex);
+                    }
+                    for (int t = 0; t < numMorphTargets; t++)
+                    {
+                        positionDeltas[t].Add(primPositionDeltas[t]?[(int)primIndex] ?? Vector3.Zero);
+                        normalDeltas[t].Add(primNormalDeltas[t]?[(int)primIndex] ?? Vector3.Zero);
                     }
                     ++numIndices;
 
@@ -437,8 +492,39 @@ namespace MeshTopologyToolkit.Gltf
 
             }
 
+            if (numMorphTargets > 0)
+            {
+                var names = ReadTargetNames(sourceMesh);
+                bool hasNormals = meshAdapters.ContainsKey("NORMAL");
+                for (int t = 0; t < numMorphTargets; t++)
+                {
+                    mesh.MorphTargets.Add(new MorphTarget(t < names.Count ? names[t] : null)
+                    {
+                        PositionDeltas = positionDeltas[t],
+                        NormalDeltas = hasNormals ? normalDeltas[t] : null,
+                    });
+                }
+            }
+
             _visitedMeshes.Add(sourceMesh, meshRef);
             return meshRef;
+        }
+
+        /// <summary>The names of the morph targets of a mesh ("targetNames" in the extras, the convention of Blender and many other tools).</summary>
+        private static List<string?> ReadTargetNames(GltfMesh sourceMesh)
+        {
+            var result = new List<string?>();
+            if (sourceMesh.Extras is System.Text.Json.Nodes.JsonObject extras && extras["targetNames"] is System.Text.Json.Nodes.JsonArray names)
+            {
+                foreach (var item in names)
+                {
+                    string? name = null;
+                    if (item is System.Text.Json.Nodes.JsonValue value)
+                        value.TryGetValue(out name);
+                    result.Add(string.IsNullOrEmpty(name) ? null : name);
+                }
+            }
+            return result;
         }
 
         private Material VisitDefaultMaterial()

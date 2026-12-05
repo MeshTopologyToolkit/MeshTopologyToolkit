@@ -303,6 +303,9 @@ public sealed class SceneRenderer : IDisposable
         var item = cmd.Item;
         var material = cmd.Material;
 
+        // Meshes that several nodes share are re-uploaded when the next node has different weights.
+        item.Gpu.ApplyMorphWeights(item.Node.MorphWeights);
+
         if (frame.BackfaceCulling && !material.DoubleSided && !cmd.Wireframe)
         {
             gl.Enable(EnableCap.CullFace);

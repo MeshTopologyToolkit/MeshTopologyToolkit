@@ -37,7 +37,8 @@ internal sealed class QuakeTextureSource : IBspTextureSource
         _palette = ReadPalette(search);
     }
 
-    private static byte[]? ReadPalette(SearchPathFileSystem search)
+    /// <summary>Reads the 768 byte Quake palette (gfx/palette.lmp) from the search path; null when it is missing.</summary>
+    internal static byte[]? ReadPalette(SearchPathFileSystem search)
     {
         var entry = search.Find("gfx/palette.lmp");
         using var stream = entry?.OpenRead();

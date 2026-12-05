@@ -44,6 +44,18 @@ namespace MeshTopologyToolkit
             return Vector3.Transform(position, _unitRotation);
         }
 
+        // Transform the offset of a morph target position (a vector: includes unit scale, no translation)
+        public Vector3 TransformPositionDelta(Vector3 delta)
+        {
+            return Vector3.TransformNormal(delta, _unitRotation);
+        }
+
+        // Transform the offset of a morph target normal (rotation only, not normalised because it is a difference of normals)
+        public Vector3 TransformNormalDelta(Vector3 delta)
+        {
+            return Vector3.TransformNormal(delta, _rotationOnly);
+        }
+
         // Transform vertex normal (rotation only, ignore scale)
         public Vector3 TransformNormal(Vector3 normal)
         {

@@ -7,6 +7,7 @@ using MeshTopologyToolkit.Doom3;
 using MeshTopologyToolkit.Fbx;
 using MeshTopologyToolkit.Gltf;
 using MeshTopologyToolkit.Lwo;
+using MeshTopologyToolkit.Off;
 using MeshTopologyToolkit.Stl;
 using MeshTopologyToolkit.Urho3D;
 
@@ -31,11 +32,14 @@ public static class ViewerFileFormats
         new AseFileFormat(),
         new LwoFileFormat(),
         new StlFileFormat(),
+        new ObjectFileFormat(),
         new ColladaFileFormat(),
         new FbxFileFormat(),
         new Urho3DFileFormat(),
         new Urho3DAnimationFormat(),
         new BspFileFormat(),
+        // Quake family models; .mdl is shared with Urho3D, each reader checks its own magic number.
+        new GameModelFileFormat(),
         new DoomFileFormat(),
     };
 

@@ -12,6 +12,9 @@ internal sealed class StudioMeshPart
     public readonly List<Vector3> Positions = new List<Vector3>();
     public readonly List<Vector3> Normals = new List<Vector3>();
     public readonly List<Vector2> Uvs = new List<Vector2>();
+    /// <summary>Up to four bone indices and weights per vertex (Source stores three).</summary>
+    public readonly List<Vector4> Joints = new List<Vector4>();
+    public readonly List<Vector4> Weights = new List<Vector4>();
     public readonly List<int> Indices = new List<int>();
 }
 
@@ -19,6 +22,9 @@ internal sealed class StudioMeshPart
 internal sealed class StudioModelData
 {
     public readonly List<StudioMeshPart> Parts = new List<StudioMeshPart>();
+
+    /// <summary>The bytes of the .mdl, for the readers that need more than the geometry (bones, animations).</summary>
+    public byte[] Mdl = Array.Empty<byte>();
 }
 
 /// <summary>Reads Source studio models (MDL versions 44 to 49, VVD version 4, VTX version 7) as static, unskinned geometry.</summary>
@@ -28,19 +34,29 @@ internal static class StudioModelReader
     private const int StripIsTriList = 0x01;
 
     /// <summary>Loads a model such as "models/props/crate.mdl". Returns null when a file is missing or malformed.</summary>
-    public static StudioModelData? TryLoad(SearchPathFileSystem search, SourceMaterials materials, string modelPath, int skin)
+    public static StudioModelData? TryLoad(SearchPathFileSystem search, SourceMaterials materials, string modelPath, int skin, int body = 0)
+    {
+        var path = modelPath.Replace('\\', '/').TrimStart('/');
+        if (!path.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) return null;
+        var stem = path.Substring(0, path.Length - 4);
+
+        var mdl = ReadFile(search, path);
+        if (mdl == null) return null;
+        return Load(materials, mdl, suffix => ReadFile(search, stem + suffix), skin, body);
+    }
+
+    /// <summary>
+    /// Loads the geometry of a model whose .mdl is already read. <paramref name="companion"/> returns the file next to it with the given
+    /// suffix (".vvd", ".dx90.vtx", ...) or null.
+    /// </summary>
+    public static StudioModelData? Load(SourceMaterials materials, byte[] mdl, Func<string, byte[]?> companion, int skin, int body)
     {
         try
         {
-            var path = modelPath.Replace('\\', '/').TrimStart('/');
-            if (!path.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) return null;
-            var stem = path.Substring(0, path.Length - 4);
-
-            var mdl = ReadFile(search, path);
-            var vvd = ReadFile(search, stem + ".vvd");
-            var vtx = ReadFile(search, stem + ".dx90.vtx") ?? ReadFile(search, stem + ".dx80.vtx") ?? ReadFile(search, stem + ".sw.vtx");
-            if (mdl == null || vvd == null || vtx == null) return null;
-            return Build(search, materials, mdl, vvd, vtx, skin);
+            var vvd = companion(".vvd");
+            var vtx = companion(".dx90.vtx") ?? companion(".dx80.vtx") ?? companion(".sw.vtx");
+            if (vvd == null || vtx == null) return null;
+            return Build(materials, mdl, vvd, vtx, skin, body);
         }
         catch (Exception e) when (e is IndexOutOfRangeException || e is ArgumentException || e is InvalidDataException || e is OverflowException)
         {
@@ -59,7 +75,7 @@ internal static class StudioModelReader
         return ms.ToArray();
     }
 
-    private static StudioModelData? Build(SearchPathFileSystem search, SourceMaterials materials, byte[] mdl, byte[] vvd, byte[] vtx, int skin)
+    private static StudioModelData? Build(SourceMaterials materials, byte[] mdl, byte[] vvd, byte[] vtx, int skin, int body)
     {
         if (mdl.Length < 240 || mdl[0] != 'I' || mdl[1] != 'D' || mdl[2] != 'S' || mdl[3] != 'T') return null;
         var version = BitConverter.ToInt32(mdl, 4);
@@ -117,7 +133,7 @@ internal static class StudioModelReader
         var vtxBodyPartOffset = BitConverter.ToInt32(vtx, 32);
         if (vtxBodyParts != numBodyParts) return null;
 
-        var result = new StudioModelData();
+        var result = new StudioModelData { Mdl = mdl };
         var parts = new Dictionary<string, StudioMeshPart>(StringComparer.OrdinalIgnoreCase);
 
         for (int bp = 0; bp < numBodyParts; ++bp)
@@ -125,11 +141,13 @@ internal static class StudioModelReader
             var mdlBodyPart = bodyPartIndex + bp * 16;
             var numModels = BitConverter.ToInt32(mdl, mdlBodyPart + 4);
             if (numModels <= 0) continue;
-            var mdlModel = mdlBodyPart + BitConverter.ToInt32(mdl, mdlBodyPart + 12); // model 0
+            var bodyBase = Math.Max(1, BitConverter.ToInt32(mdl, mdlBodyPart + 8));
+            var modelNumber = Math.Max(0, body / bodyBase) % numModels; // the submodel the body value selects
+            var mdlModel = mdlBodyPart + BitConverter.ToInt32(mdl, mdlBodyPart + 12) + modelNumber * 148;
 
             var vtxBodyPart = vtxBodyPartOffset + bp * 8;
-            if (BitConverter.ToInt32(vtx, vtxBodyPart) <= 0) continue;
-            var vtxModel = vtxBodyPart + BitConverter.ToInt32(vtx, vtxBodyPart + 4);
+            if (BitConverter.ToInt32(vtx, vtxBodyPart) <= modelNumber) continue;
+            var vtxModel = vtxBodyPart + BitConverter.ToInt32(vtx, vtxBodyPart + 4) + modelNumber * 8;
             if (BitConverter.ToInt32(vtx, vtxModel) <= 0) continue;
             var vtxLod = vtxModel + BitConverter.ToInt32(vtx, vtxModel + 4); // LOD 0
 
@@ -178,6 +196,8 @@ internal static class StudioModelReader
                         part.Positions.Add(vertex.Position);
                         part.Normals.Add(vertex.Normal);
                         part.Uvs.Add(vertex.Uv);
+                        part.Joints.Add(vertex.Joints);
+                        part.Weights.Add(vertex.Weights);
                     }
 
                     for (int s = 0; s < numStrips; ++s)
@@ -211,6 +231,7 @@ internal static class StudioModelReader
     {
         public Vector3 Position, Normal;
         public Vector2 Uv;
+        public Vector4 Joints, Weights;
     }
 
     /// <summary>The vertices of LOD 0, with the fixup table applied when the file has one.</summary>
@@ -226,11 +247,35 @@ internal static class StudioModelReader
         StudioVertex Read(int index)
         {
             var o = vertexStart + index * VertexSize;
+
+            // The bone weights come first: weight[3] floats, bone[3] bytes, the number of bones.
+            int numBones = Math.Min((int)vvd[o + 15], 3);
+            var weights = new float[4];
+            var joints = new float[4];
+            float sum = 0;
+            for (int i = 0; i < numBones; ++i)
+            {
+                weights[i] = BitConverter.ToSingle(vvd, o + i * 4);
+                joints[i] = vvd[o + 12 + i];
+                sum += weights[i];
+            }
+            if (sum > 1e-6f)
+            {
+                for (int i = 0; i < 4; ++i) weights[i] /= sum;
+            }
+            else
+            {
+                weights[0] = 1f;
+                joints[0] = numBones > 0 ? vvd[o + 12] : 0;
+            }
+
             return new StudioVertex
             {
                 Position = new Vector3(BitConverter.ToSingle(vvd, o + 16), BitConverter.ToSingle(vvd, o + 20), BitConverter.ToSingle(vvd, o + 24)),
                 Normal = new Vector3(BitConverter.ToSingle(vvd, o + 28), BitConverter.ToSingle(vvd, o + 32), BitConverter.ToSingle(vvd, o + 36)),
                 Uv = new Vector2(BitConverter.ToSingle(vvd, o + 40), BitConverter.ToSingle(vvd, o + 44)),
+                Joints = new Vector4(joints[0], joints[1], joints[2], joints[3]),
+                Weights = new Vector4(weights[0], weights[1], weights[2], weights[3]),
             };
         }
 

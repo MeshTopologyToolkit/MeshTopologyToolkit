@@ -2,6 +2,7 @@
 using SharpGLTF.Materials;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 
 namespace MeshTopologyToolkit.Gltf
@@ -14,6 +15,15 @@ namespace MeshTopologyToolkit.Gltf
         {
             Name = name;
             Materials = materials;
+
+            // The glTF convention for naming the morph targets of a mesh.
+            if (sourceMesh.MorphTargets.Count > 0 && sourceMesh.MorphTargets.Any(_ => _.Name != null))
+            {
+                var names = new JsonArray();
+                foreach (var target in sourceMesh.MorphTargets)
+                    names.Add(JsonValue.Create(target.Name ?? string.Empty));
+                ((JsonObject)Extras)["targetNames"] = names;
+            }
 
             for (int i = 0; i < sourceMesh.DrawCalls.Count; i++)
             {

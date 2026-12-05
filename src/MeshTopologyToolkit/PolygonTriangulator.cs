@@ -11,6 +11,61 @@ namespace MeshTopologyToolkit
     public static class PolygonTriangulator
     {
         /// <summary>
+        /// Triangulates a simple polygon of three or more points in 3D: ear clipping in the plane of the polygon (given by its Newell normal),
+        /// a triangle fan when the polygon is degenerate or cannot be clipped. The triangles keep the winding of the polygon.
+        /// </summary>
+        /// <param name="polygon">The corners of the polygon in order.</param>
+        /// <param name="result">Receives triples of indices into <paramref name="polygon"/>.</param>
+        public static void TriangulatePlanar(IReadOnlyList<Vector3> polygon, List<int> result)
+        {
+            int n = polygon.Count;
+            if (n < 3)
+                return;
+            if (n == 3)
+            {
+                result.Add(0);
+                result.Add(1);
+                result.Add(2);
+                return;
+            }
+
+            var normal = Vector3.Zero;
+            for (int i = 0; i < n; ++i)
+            {
+                var a = polygon[i];
+                var b = polygon[(i + 1) % n];
+                normal.X += (a.Y - b.Y) * (a.Z + b.Z);
+                normal.Y += (a.Z - b.Z) * (a.X + b.X);
+                normal.Z += (a.X - b.X) * (a.Y + b.Y);
+            }
+
+            int before = result.Count;
+            if (normal.LengthSquared() > 1e-20f)
+            {
+                normal = Vector3.Normalize(normal);
+                var u = Vector3.Normalize(Math.Abs(normal.X) < 0.9f ? Vector3.Cross(normal, Vector3.UnitX) : Vector3.Cross(normal, Vector3.UnitY));
+                var v = Vector3.Cross(normal, u);
+                var points = new List<Vector2>(n);
+                var outer = new int[n];
+                for (int i = 0; i < n; ++i)
+                {
+                    points.Add(new Vector2(Vector3.Dot(polygon[i], u), Vector3.Dot(polygon[i], v)));
+                    outer[i] = i;
+                }
+                if (TryTriangulate(points, outer, Array.Empty<IReadOnlyList<int>>(), result) && result.Count > before)
+                    return;
+                result.RemoveRange(before, result.Count - before);
+            }
+
+            for (int i = 1; i < n - 1; ++i)
+            {
+                result.Add(0);
+                result.Add(i);
+                result.Add(i + 1);
+            }
+        }
+
+        /// <summary>
         /// Triangulates a polygon with optional holes.
         /// </summary>
         /// <param name="points">Point coordinates. Loops refer to points by index; equal indices are the same point.</param>

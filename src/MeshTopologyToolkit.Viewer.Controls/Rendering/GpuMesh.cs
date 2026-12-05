@@ -24,7 +24,7 @@ public sealed unsafe class GpuMesh : IDisposable
         _vbo = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         fixed (float* v = data.Vertices)
-            gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Vertices.Length * sizeof(float)), v, BufferUsageARB.StaticDraw);
+            gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(data.Vertices.Length * sizeof(float)), v, data.HasMorph ? BufferUsageARB.DynamicDraw : BufferUsageARB.StaticDraw);
 
         _ibo = gl.GenBuffer();
         gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ibo);
@@ -52,6 +52,31 @@ public sealed unsafe class GpuMesh : IDisposable
     public MeshVertexData Data { get; }
 
     public void Bind() => _ctx.Gl.BindVertexArray(_vao);
+
+    private float[]? _morphVertices;
+    private float[] _uploadedWeights = Array.Empty<float>();
+
+    /// <summary>
+    /// Deforms the mesh with the morph target weights of the node that is about to draw it (null means all zero) and uploads the result.
+    /// Nothing happens when the mesh has no morph targets or the buffer already holds these weights.
+    /// </summary>
+    public void ApplyMorphWeights(float[]? weights)
+    {
+        if (!Data.HasMorph)
+            return;
+        weights ??= Array.Empty<float>();
+        if (weights.AsSpan().SequenceEqual(_uploadedWeights))
+            return;
+
+        _morphVertices ??= new float[Data.Vertices.Length];
+        Data.ApplyMorph(weights, _morphVertices);
+
+        var gl = _ctx.Gl;
+        gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        fixed (float* v = _morphVertices)
+            gl.BufferSubData(BufferTargetARB.ArrayBuffer, 0, (nuint)(_morphVertices.Length * sizeof(float)), v);
+        _uploadedWeights = (float[])weights.Clone();
+    }
 
     /// <summary>
     /// Draws the edges of the triangles of one draw call (an index into <see cref="MeshVertexData.Draws"/>). The mesh must be bound.

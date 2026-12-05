@@ -59,6 +59,7 @@ namespace MeshTopologyToolkit.Operators
                 {
                     res.DrawCalls.Add(drawCall.Clone());
                 }
+                TransformMorphTargets(mesh, res);
                 return res;
             }
             else if (mesh is SeparatedIndexedMesh separatedIndexedMesh)
@@ -74,11 +75,34 @@ namespace MeshTopologyToolkit.Operators
                 {
                     res.DrawCalls.Add(drawCall.Clone());
                 }
+                TransformMorphTargets(mesh, res);
 
                 return res;
             }
 
             throw new NotSupportedException($"ChangeSpace operator does not support mesh type {mesh.GetType().FullName}");
+        }
+
+        private void TransformMorphTargets(IMesh source, IMesh destination)
+        {
+            foreach (var target in source.MorphTargets)
+            {
+                destination.MorphTargets.Add(new MorphTarget(target.Name)
+                {
+                    PositionDeltas = TransformDeltas(target.PositionDeltas, _transformer.TransformPositionDelta),
+                    NormalDeltas = TransformDeltas(target.NormalDeltas, _transformer.TransformNormalDelta),
+                });
+            }
+        }
+
+        private static IMeshVertexAttribute<Vector3>? TransformDeltas(IMeshVertexAttribute<Vector3>? deltas, Func<Vector3, Vector3> transform)
+        {
+            if (deltas == null)
+                return null;
+            var result = new ListMeshVertexAttribute<Vector3>(deltas.Count);
+            foreach (var delta in deltas)
+                result.Add(transform(delta));
+            return result;
         }
 
         private IMeshVertexAttribute? TransformValues(string name, IMeshVertexAttribute meshVertexAttribute)

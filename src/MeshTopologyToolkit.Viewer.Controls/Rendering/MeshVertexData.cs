@@ -100,7 +100,45 @@ public sealed class MeshVertexData
         if (hasSkin) features |= MeshVertexFeatures.Skin;
 
         var bounds = count > 0 ? new BoundingBox3(positions) : BoundingBox3.Empty;
-        return new MeshVertexData(data, unified.Indices.ToArray(), draws, features, bounds);
+        var result = new MeshVertexData(data, unified.Indices.ToArray(), draws, features, bounds);
+        if (unified.MorphTargets.Count > 0)
+            result._morphSource = unified;
+        return result;
+    }
+
+    private UnifiedIndexedMesh? _morphSource;
+    private Vector3[]? _morphPositions;
+    private Vector3[]? _morphNormals;
+
+    /// <summary>True when the mesh has morph targets, so <see cref="ApplyMorph"/> can deform it.</summary>
+    public bool HasMorph => _morphSource != null;
+
+    /// <summary>
+    /// Fills <paramref name="destination"/> (as long as <see cref="Vertices"/>) with the bind-pose vertices deformed by the morph targets:
+    /// positions and normals are blended, everything else is copied. The weights are one per target; missing weights count as zero.
+    /// </summary>
+    public void ApplyMorph(ReadOnlySpan<float> weights, float[] destination)
+    {
+        if (_morphSource == null)
+            throw new InvalidOperationException("The mesh has no morph targets.");
+        if (destination.Length < Vertices.Length)
+            throw new ArgumentException("The destination is too small.", nameof(destination));
+
+        Array.Copy(Vertices, destination, Vertices.Length);
+        int count = VertexCount;
+        bool normals = (Features & MeshVertexFeatures.Normals) != 0;
+        _morphPositions ??= new Vector3[count];
+        if (normals)
+            _morphNormals ??= new Vector3[count];
+
+        MorphBlender.Blend(_morphSource, weights, _morphPositions, normals ? _morphNormals : Span<Vector3>.Empty);
+        for (int i = 0; i < count; i++)
+        {
+            int o = i * FloatsPerVertex;
+            Set3(destination, o + PositionOffset, _morphPositions[i]);
+            if (normals)
+                Set3(destination, o + NormalOffset, _morphNormals![i]);
+        }
     }
 
     /// <summary>

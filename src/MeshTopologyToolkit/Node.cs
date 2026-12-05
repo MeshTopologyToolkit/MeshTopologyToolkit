@@ -19,6 +19,12 @@ namespace MeshTopologyToolkit
 
         public MeshReference? Mesh { get; set; }
 
+        /// <summary>
+        /// The current weights of the morph targets of <see cref="Mesh"/>, one per target; null means all zero.
+        /// Animations write it, renderers read it.
+        /// </summary>
+        public float[]? MorphWeights { get; set; }
+
         public IReadOnlyList<Node> Children => _children;
 
         public Node? Parent => _parent;

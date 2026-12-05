@@ -32,11 +32,15 @@ namespace MeshTopologyToolkit
 
         public AnimationCurve<Vector3>? Scale { get; set; }
 
+        /// <summary>The weights of the morph targets of the target node's mesh.</summary>
+        public MorphWeightCurve? MorphWeights { get; set; }
+
         public float StartTime
         {
             get
             {
                 float result = float.MaxValue;
+                if (MorphWeights?.Keys.Count > 0) result = Math.Min(result, MorphWeights.StartTime);
                 if (Translation?.Keys.Count > 0) result = Math.Min(result, Translation.StartTime);
                 if (Rotation?.Keys.Count > 0) result = Math.Min(result, Rotation.StartTime);
                 if (Scale?.Keys.Count > 0) result = Math.Min(result, Scale.StartTime);
@@ -49,6 +53,7 @@ namespace MeshTopologyToolkit
             get
             {
                 float result = 0.0f;
+                if (MorphWeights?.Keys.Count > 0) result = Math.Max(result, MorphWeights.EndTime);
                 if (Translation?.Keys.Count > 0) result = Math.Max(result, Translation.EndTime);
                 if (Rotation?.Keys.Count > 0) result = Math.Max(result, Rotation.EndTime);
                 if (Scale?.Keys.Count > 0) result = Math.Max(result, Scale.EndTime);

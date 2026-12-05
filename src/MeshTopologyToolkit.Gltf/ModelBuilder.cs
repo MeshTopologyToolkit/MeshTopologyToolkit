@@ -16,6 +16,7 @@ namespace MeshTopologyToolkit.Gltf
         MaterialBuilder _defaultMaterial = new MaterialBuilder("Default");
         Dictionary<Material, MaterialBuilder> _materials = new Dictionary<Material, MaterialBuilder>();
         Dictionary<Node, NodeBuilder> _nodeBuilders = new Dictionary<Node, NodeBuilder>();
+        Dictionary<Node, InstanceBuilder> _instances = new Dictionary<Node, InstanceBuilder>();
         List<(SceneBuilder Scene, Node Node, NodeBuilder Builder)> _meshNodes = new List<(SceneBuilder, Node, NodeBuilder)>();
 
         public ModelBuilder()
@@ -51,7 +52,11 @@ namespace MeshTopologyToolkit.Gltf
             bool skinned = skin != null && skin.Joints.Count > 0 && unified.HasAttribute(MeshAttributeKey.Joints) && unified.HasAttribute(MeshAttributeKey.Weights);
 
             var meshBuilder = VisitMesh(meshReference, skinned);
-            if (skinned)
+            if (!skinned)
+            {
+                _instances[node] = sceneBuilder.AddRigidMesh(meshBuilder, nodeBuilder);
+            }
+            else
             {
                 var joints = new (NodeBuilder Joint, Matrix4x4 InverseBindMatrix)[skin!.Joints.Count];
                 for (int i = 0; i < joints.Length; i++)
@@ -60,11 +65,7 @@ namespace MeshTopologyToolkit.Gltf
                     joints[i] = (GetNodeBuilder(skin.Joints[i]), inverseBindMatrix);
                 }
                 EnsureUniqueJointNames(joints.Select(_ => _.Joint));
-                sceneBuilder.AddSkinnedMesh(meshBuilder, joints);
-            }
-            else
-            {
-                sceneBuilder.AddRigidMesh(meshBuilder, nodeBuilder);
+                _instances[node] = sceneBuilder.AddSkinnedMesh(meshBuilder, joints);
             }
         }
 
@@ -122,6 +123,16 @@ namespace MeshTopologyToolkit.Gltf
                     VisitCurve(track.Rotation, nodeBuilder.UseRotation(name));
                 if (track.Scale != null && track.Scale.Keys.Count > 0)
                     VisitCurve(track.Scale, nodeBuilder.UseScale(name));
+                if (track.MorphWeights != null && track.MorphWeights.Keys.Count > 0 && _instances.TryGetValue(track.Target, out var instance))
+                {
+                    // The weights belong to the node that has the mesh, so they go through the mesh instance.
+                    // SharpGLTF wants default weights (all targets off) before it takes animated ones.
+                    instance.Content.UseMorphing().SetValue(new float[track.MorphWeights.WeightCount]);
+                    var curveBuilder = instance.Content.UseMorphing(name);
+                    bool linear = track.MorphWeights.Interpolation != AnimationInterpolation.Step;
+                    foreach (var key in track.MorphWeights.Keys)
+                        curveBuilder.SetPoint(key.Time, new ArraySegment<float>(key.Weights), linear);
+                }
             }
         }
 
@@ -213,7 +224,9 @@ namespace MeshTopologyToolkit.Gltf
                         materialBuilder.WithChannelParam(KnownChannel.MetallicRoughness, KnownProperty.RoughnessFactor, scalarParam.Value);
                         break;
                     case MaterialParam.NormalScale:
-                        materialBuilder.WithChannelParam(KnownChannel.Normal, KnownProperty.NormalScale, scalarParam.Value);
+                        // A scale without a normal texture would write a normalTexture that points at no texture.
+                        if (material.TextureParams.ContainsKey(MaterialParam.Normal))
+                            materialBuilder.WithChannelParam(KnownChannel.Normal, KnownProperty.NormalScale, scalarParam.Value);
                         break;
                     case MaterialParam.OcclusionStrength:
                         if (material.TextureParams.ContainsKey(MaterialParam.Occlusion))

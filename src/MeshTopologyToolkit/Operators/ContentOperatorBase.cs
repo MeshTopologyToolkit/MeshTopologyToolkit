@@ -112,6 +112,7 @@ namespace MeshTopologyToolkit.Operators
                 Translation = track.Translation,
                 Rotation = track.Rotation,
                 Scale = track.Scale,
+                MorphWeights = track.MorphWeights,
             };
         }
 

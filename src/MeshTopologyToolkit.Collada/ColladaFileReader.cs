@@ -1,284 +1,78 @@
-﻿using System;
-using System.Globalization;
-using System.Numerics;
+﻿using System.Globalization;
 using System.Xml.Linq;
 
 namespace MeshTopologyToolkit.Collada
 {
-    public class ColladaFileReader
+    /// <summary>
+    /// Reads a COLLADA document (1.4 and 1.5) into a <see cref="FileContainer"/>: geometry of every primitive kind (triangles, polylist, polygons, tristrips,
+    /// trifans, lines, linestrips) with normals, texture coordinates and colours, materials with textures from the common profile, scenes with the full
+    /// transform stacks of their nodes and node instances, skin and morph controllers, and animations (transform channels and morph weights).
+    /// </summary>
+    /// <remarks>The content is in the space of the file; <see cref="FileContainer.FileToGltfTransform"/> says how to bring it to glTF space.</remarks>
+    public partial class ColladaFileReader
     {
-        static readonly XNamespace Ns = "http://www.collada.org/2005/11/COLLADASchema";
+        private readonly FileContainer _content;
+        private readonly IFileSystemEntry? _entry;
+        private ColladaDocument _d = null!;
 
-        private FileContainer _content;
+        private readonly Dictionary<string, GeometryInfo> _geometries = new Dictionary<string, GeometryInfo>(StringComparer.Ordinal);
+        private readonly HashSet<string> _usedGeometries = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _consumedGeometries = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<XElement, ColladaSource> _sourceCache = new Dictionary<XElement, ColladaSource>();
+        private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Texture?> _images = new Dictionary<string, Texture?>(StringComparer.Ordinal);
+        private readonly Dictionary<XElement, Node> _nodes = new Dictionary<XElement, Node>();
+        private readonly Dictionary<XElement, List<TransformElement>> _stacks = new Dictionary<XElement, List<TransformElement>>();
+        private readonly Dictionary<string, Node> _nodesById = new Dictionary<string, Node>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Node> _morphNodes = new Dictionary<string, Node>(StringComparer.Ordinal);
+        private readonly List<PendingController> _pending = new List<PendingController>();
 
-        Dictionary<string, IMesh> _meshMap = new Dictionary<string, IMesh>();
+        /// <param name="content">Receives what the document holds.</param>
+        public ColladaFileReader(FileContainer content) : this(content, null)
+        {
+        }
 
-        public ColladaFileReader(FileContainer content)
+        /// <param name="content">Receives what the document holds.</param>
+        /// <param name="entry">The file the document comes from; the images it refers to are looked up next to it.</param>
+        public ColladaFileReader(FileContainer content, IFileSystemEntry? entry)
         {
             _content = content;
+            _entry = entry;
         }
 
+        /// <summary>Reads the document. Throws <see cref="FormatException"/> when its data is not what COLLADA says.</summary>
         public void Parse(XDocument doc)
         {
-            ParseAsset(doc);
-            ParseLibraryGeometries(doc);
-            ParseLibraryVisualScenes(doc);
+            _d = new ColladaDocument(doc);
+            ParseAsset();
+            ParseLibraryGeometries();
+            ParseLibraryVisualScenes();
+            ParseLibraryAnimations();
+
+            // Geometries that a controller copied are only meshes of the file when something else uses them too.
+            foreach (var pair in _geometries)
+                if (_usedGeometries.Contains(pair.Key) || !_consumedGeometries.Contains(pair.Key))
+                    _content.Add(pair.Value.Mesh);
         }
-        private void ParseAsset(XDocument doc)
+
+        private void ParseAsset()
         {
-            var asset = doc.Root.Element(Ns + "asset");
+            float scale = 1f;
+            var up = ColladaUpAxis.Y;
+            var asset = _d.Root.Element(_d.N("asset"));
             if (asset != null)
             {
-                var unit = asset.Element(Ns + "unit");
-                if (unit == null)
-                    return;
-                var meter = unit.Attribute("meter")?.Value;
-                if (string.IsNullOrWhiteSpace(meter))
-                    return;
+                var meter = asset.Element(_d.N("unit"))?.Attribute("meter")?.Value;
+                if (!string.IsNullOrWhiteSpace(meter) && float.TryParse(meter, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && parsed > 0f && float.IsFinite(parsed))
+                    scale = parsed;
 
-                if (!float.TryParse(meter, NumberStyles.Any, CultureInfo.InvariantCulture, out var scale))
-                    return;
-
-                var upAxis = asset.Element(Ns + "up_axis");
-                if (upAxis == null)
-                    return;
-                if (string.IsNullOrWhiteSpace(upAxis.Value))
-                    return;
-                var up = ColladaUpAxis.Z;
-                switch (upAxis.Value)
+                switch (asset.Element(_d.N("up_axis"))?.Value.Trim())
                 {
-                    case "X_UP":
-                        up = ColladaUpAxis.X;
-                        break;
-                    case "Y_UP":
-                        up = ColladaUpAxis.Y;
-                        break;
-                    case "Z_UP":
-                        up = ColladaUpAxis.Z;
-                        break;
-                }
-                _content.FileToGltfTransform = ColladaFileFormat.GetToGltfTransform(up, scale);
-            }
-        }
-        private void ParseLibraryVisualScenes(XDocument doc)
-        {
-            // Find all <visual_scene> elements inside the <library_visual_scenes>
-            var visualScenes = doc.Root.Element(Ns + "library_visual_scenes")?
-                                     .Elements(Ns + "visual_scene") ?? Enumerable.Empty<XElement>();
-            foreach (var visualScene in visualScenes)
-            {
-                var scene = new Scene(visualScene.Attribute("name")?.Value);
-                ParseChildNodes(visualScene, scene);
-                _content.Add(scene);
-            }
-        }
-
-        private void ParseChildNodes(XElement parentElement, Node parentNode)
-        {
-            var nodes = parentElement.Elements(Ns + "node") ?? Enumerable.Empty<XElement>();
-            foreach (var nodeElement in nodes)
-            {
-                var node = new Node(nodeElement.Attribute("name")?.Value);
-                var matrixElement = nodeElement.Element(Ns + "matrix");
-                if (matrixElement != null)
-                {
-                    var matrixValues = BuildMeshAttribute<float>(matrixElement.Value, 1, ParseFloat);
-                    var m = new Matrix4x4(
-                        matrixValues[0], matrixValues[1], matrixValues[2], matrixValues[3],
-                        matrixValues[4], matrixValues[5], matrixValues[6], matrixValues[7],
-                        matrixValues[8], matrixValues[9], matrixValues[10], matrixValues[11],
-                        matrixValues[12], matrixValues[13], matrixValues[14], matrixValues[15]
-                        );
-                    node.Transform = new MatrixTransform(Matrix4x4.Transpose(m));
-                }
-                var instanceGeometry = nodeElement.Element(Ns + "instance_geometry");
-                if (instanceGeometry != null)
-                {
-                    var meshName = instanceGeometry.Attribute("url")?.Value?.TrimStart('#');
-                    if (meshName != null && _meshMap.TryGetValue(meshName, out var mesh))
-                    {
-                        node.Mesh = new MeshReference(mesh);
-                    }
-                }
-                parentNode.AddChild(node);
-                ParseChildNodes(nodeElement, node);
-            }
-        }
-
-        private void ParseLibraryGeometries(XDocument doc)
-        {
-            // Find all <geometry> elements inside the <library_geometries>
-            var geometries = doc.Root.Element(Ns + "library_geometries")?
-                                     .Elements(Ns + "geometry") ?? Enumerable.Empty<XElement>();
-
-            foreach (var geometry in geometries)
-            {
-                string meshId = geometry.Attribute("id")?.Value ?? "";
-                string meshName = geometry.Attribute("name")?.Value ?? meshId;
-                var mesh = new SeparatedIndexedMesh { Name = meshName };
-                if (_meshMap.ContainsKey(meshId))
-                {
-                    throw new FormatException($"Duplicate mesh id \"{meshId}\"");
-                }
-                _meshMap.Add(meshId, mesh);
-                _content.Add(mesh);
-
-                // Find the <mesh> element inside the <geometry>
-                var meshElement = geometry.Element(Ns + "mesh");
-                if (meshElement == null) continue;
-
-                // Find the <vertices> element to get the POSITION source ID
-                string? positionSourceId = meshElement.Element(Ns + "vertices")?
-                                                     .Element(Ns + "input")?
-                                                     .Attribute("source")?.Value.TrimStart('#');
-
-                if (positionSourceId == null)
-                {
-                    throw new FormatException($"Vertex position element id is not found for mesh \"{meshId}\" (\"{meshName}\")");
-                }
-
-                // Iterate over all <source> elements to find data arrays
-                var sources = meshElement.Elements(Ns + "source");
-
-                // 5. Parse Indices (Faces)
-                var triangles = meshElement.Element(Ns + "triangles");
-                if (triangles != null)
-                {
-                    var allIndices = BuildMeshAttribute<int>(triangles.Element(Ns + "p")?.Value, 1, ParseInt);
-
-                    var indices = new List<List<int>>();
-                    
-                    var inputs = triangles.Elements(Ns + "input").ToList();
-                    int stride = 0;
-                    foreach (var input in inputs)
-                    {
-                        var semantic = input.Attribute("semantic")?.Value;
-                        var offset = ParseInt(input.Attribute("offset")?.Value);
-                        var setStr = input.Attribute("set")?.Value;
-                        int set = 0;
-                        if (setStr != null)
-                            set = ParseInt(setStr);
-                        var source = input.Attribute("source")?.Value?.TrimStart('#');
-
-                        MeshAttributeKey attributeKey = MeshAttributeKey.Position;
-                        switch (semantic)
-                        {
-                            case "VERTEX":
-                                attributeKey = new MeshAttributeKey(MeshAttributeNames.Position, set);
-                                source = positionSourceId;
-                                break;
-                            case "NORMAL":
-                                attributeKey = new MeshAttributeKey(MeshAttributeNames.Normal, set);
-                                break;
-                            case "TEXCOORD":
-                                attributeKey = new MeshAttributeKey(MeshAttributeNames.TexCoord, set);
-                                break;
-                            case "JOINT":
-                                attributeKey = new MeshAttributeKey(MeshAttributeNames.Joints, set);
-                                break;
-                            case "WEIGHT":
-                                attributeKey = new MeshAttributeKey(MeshAttributeNames.Weights, set);
-                                break;
-                            case "COLOR":
-                                attributeKey = new MeshAttributeKey(MeshAttributeNames.Color, set);
-                                break;
-                            default:
-                                attributeKey = new MeshAttributeKey(semantic!, set);
-                                break;
-                        }
-
-                        while (indices.Count() <= offset)
-                        {
-                            indices.Add(new List<int>());
-                        }
-
-                        var sourceElement = sources.First(s => s.Attribute("id")?.Value == source);
-                        var sourceStride = ParseInt(sourceElement.Element(Ns + "technique_common")?.Element(Ns + "accessor")?.Attribute("stride")?.Value);
-                        var sourceValue = sourceElement.Element(Ns + "float_array")?.Value;
-                        if (sourceValue != null)
-                        {
-                            mesh.SetAttribute(attributeKey, BuildFloatMeshAttribute(sourceValue, sourceStride), indices[offset]);
-                        }
-                        else
-                        {
-                            throw new NotImplementedException($"Source {source} type is not supported");
-                        }
-
-                        stride = Math.Max(offset + 1, stride);
-                    }
-
-                    // Only store the POSITION index (at offset 0)
-                    for (int i = 0; i < allIndices.Count;)
-                    {
-                        foreach (var indexCollection in indices)
-                        {
-                            indexCollection.Add(allIndices[i]);
-                            ++i;
-                        }
-                    }
-
-                    mesh.WithTriangleList();
+                    case "X_UP": up = ColladaUpAxis.X; break;
+                    case "Z_UP": up = ColladaUpAxis.Z; break;
                 }
             }
-        }
-        
-        private int ParseInt(string? input)
-        {
-            return int.Parse(input, CultureInfo.InvariantCulture);
-        }
-        private int ParseInt(ArraySegment<string> input)
-        {
-            return int.Parse(input[0], CultureInfo.InvariantCulture);
-        }
-        private float ParseFloat(ArraySegment<string> input)
-        {
-            return float.Parse(input[0], CultureInfo.InvariantCulture);
-        }
-        private Vector2 ParseVector2(ArraySegment<string> input)
-        {
-            return new Vector2(float.Parse(input[0], CultureInfo.InvariantCulture), float.Parse(input[1], CultureInfo.InvariantCulture));
-        }
-        private Vector3 ParseVector3(ArraySegment<string> input)
-        {
-            return new Vector3(float.Parse(input[0], CultureInfo.InvariantCulture)
-                , float.Parse(input[1], CultureInfo.InvariantCulture)
-                , float.Parse(input[2], CultureInfo.InvariantCulture));
-        }
-        private Vector4 ParseVector4(ArraySegment<string> input)
-        {
-            return new Vector4(float.Parse(input[0], CultureInfo.InvariantCulture)
-                , float.Parse(input[1], CultureInfo.InvariantCulture)
-                , float.Parse(input[2], CultureInfo.InvariantCulture)
-                , float.Parse(input[3], CultureInfo.InvariantCulture));
-        }
-        private IMeshVertexAttribute<T> BuildMeshAttribute<T>(string? stringValue, int stride, Func<ArraySegment<string>, T> factory) where T: notnull
-        {
-            var res = new ListMeshVertexAttribute<T>();
-            if (string.IsNullOrEmpty(stringValue))
-                return res;
-            var valueArray = stringValue.Split(new[] { ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            for (int i = 0; i< valueArray.Length; i+=stride)
-            {
-                res.Add(factory(new ArraySegment<string>(valueArray, i, stride)));
-            }
-            return res;
-        }
-
-        private IMeshVertexAttribute BuildFloatMeshAttribute(string? stringValue, int stride)
-        {
-            switch (stride)
-            {
-                case 1:
-                    return BuildMeshAttribute<float>(stringValue, stride, ParseFloat);
-                case 2:
-                    return BuildMeshAttribute<Vector2>(stringValue, stride, ParseVector2);
-                case 3:
-                    return BuildMeshAttribute<Vector3>(stringValue, stride, ParseVector3);
-                case 4:
-                    return BuildMeshAttribute<Vector4>(stringValue, stride, ParseVector4);
-                default:
-                    throw new NotSupportedException($"Float array source with stride {stride} is not supported.");
-            }
+            _content.FileToGltfTransform = ColladaFileFormat.GetToGltfTransform(up, scale);
         }
     }
 }

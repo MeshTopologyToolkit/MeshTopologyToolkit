@@ -21,6 +21,7 @@
 		<ProjectReference Include="..\MeshTopologyToolkit.Doom3\MeshTopologyToolkit.Doom3.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Lwo\MeshTopologyToolkit.Lwo.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Collada\MeshTopologyToolkit.Collada.csproj" />
+		<ProjectReference Include="..\MeshTopologyToolkit.Off\MeshTopologyToolkit.Off.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Fbx\MeshTopologyToolkit.Fbx.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Gltf\MeshTopologyToolkit.Gltf.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.StbImageSharp\MeshTopologyToolkit.StbImageSharp.csproj" />

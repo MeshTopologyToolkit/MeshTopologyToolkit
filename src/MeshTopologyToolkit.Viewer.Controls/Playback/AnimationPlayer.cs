@@ -13,6 +13,7 @@ public sealed class AnimationPlayer
 {
     private readonly IReadOnlyList<Animation> _clips;
     private readonly Dictionary<Node, ITransform> _rest = new();
+    private readonly Dictionary<Node, float[]?> _restMorphWeights = new();
     private float _time;
 
     public AnimationPlayer(Node sceneRoot, IReadOnlyList<Animation> clips)
@@ -25,6 +26,8 @@ public sealed class AnimationPlayer
             {
                 if (track.Target != null && !_rest.ContainsKey(track.Target))
                     _rest.Add(track.Target, track.Target.Transform);
+                if (track.Target != null && track.MorphWeights != null && !_restMorphWeights.ContainsKey(track.Target))
+                    _restMorphWeights.Add(track.Target, track.Target.MorphWeights);
             }
         }
     }
@@ -164,6 +167,8 @@ public sealed class AnimationPlayer
     {
         foreach (var pair in _rest)
             pair.Key.Transform = pair.Value;
+        foreach (var pair in _restMorphWeights)
+            pair.Key.MorphWeights = pair.Value;
     }
 
     private void ApplyPose()
@@ -182,6 +187,14 @@ public sealed class AnimationPlayer
                 Quaternion rotation = track.Rotation != null ? track.Rotation.Evaluate(t) : rest.Rotation;
                 Vector3 scale = track.Scale != null ? track.Scale.Evaluate(t) : rest.Scale;
                 node.Transform = new TRSTransform(translation, rotation, scale);
+
+                if (track.MorphWeights != null && track.MorphWeights.WeightCount > 0)
+                {
+                    // A new array each time: the rest weights may be the array the node had before the first clip.
+                    var weights = new float[track.MorphWeights.WeightCount];
+                    track.MorphWeights.Evaluate(t, weights);
+                    node.MorphWeights = weights;
+                }
             }
         }
         PoseChanged?.Invoke();

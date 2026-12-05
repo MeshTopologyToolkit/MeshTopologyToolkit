@@ -57,9 +57,13 @@ namespace MeshTopologyToolkit.Gltf
             _accessorAdapter.AddValueByIndex(primIndex, MeshVertexAttribute!, MeshVertexAttributeIndices!);
         }
 
-        internal void CreateMeshVertexAttribute()
+        /// <param name="keepEveryElement">Store one element per index instead of welding equal values. Morph target deltas are aligned with the elements, so a mesh with targets needs this.</param>
+        internal void CreateMeshVertexAttribute(bool keepEveryElement = false)
         {
-            MeshVertexAttribute = _accessorAdapter.CreateMeshAttribute();
+            if (keepEveryElement && Accessor.Format.Dimensions == DimensionType.VEC3)
+                MeshVertexAttribute = new ListMeshVertexAttribute<Vector3>();
+            else
+                MeshVertexAttribute = _accessorAdapter.CreateMeshAttribute();
             MeshVertexAttributeIndices = new List<int>();
         }
 

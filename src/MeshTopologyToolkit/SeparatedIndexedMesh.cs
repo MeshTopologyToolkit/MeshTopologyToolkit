@@ -23,12 +23,21 @@ namespace MeshTopologyToolkit
         public SeparatedIndexedMesh(IMesh mesh, float weldRadius = 0.0f)
         {
             var attributes = mesh.GetAttributeKeys();
+            bool hasMorphTargets = mesh.MorphTargets.Count > 0;
             foreach (var attributeKey in attributes)
             {
                 if (!mesh.TryGetAttribute(attributeKey, out var attribute))
                     throw new KeyNotFoundException($"Can't get attribute {attributeKey}");
                 if (!mesh.TryGetAttributeIndices(attributeKey, out var indices))
                     throw new KeyNotFoundException($"Can't get attribute indices for {attributeKey}");
+
+                // Morph target deltas follow the elements of the position and normal attributes: welding equal values would merge
+                // vertices that move differently, so those two keep their elements as they are.
+                if (hasMorphTargets && (attributeKey == MeshAttributeKey.Position || attributeKey == MeshAttributeKey.Normal))
+                {
+                    _attributes.Add(attributeKey, new AttributeAndIndices(attribute, indices));
+                    continue;
+                }
 
                 var compactAttr = attribute.Compact(weldRadius, out var mapping);
                 var compactIndices = indices.Select(_ => mapping[_]).ToList();
@@ -38,6 +47,11 @@ namespace MeshTopologyToolkit
             foreach (var drawCall in mesh.DrawCalls)
             {
                 DrawCalls.Add(drawCall.Clone());
+            }
+
+            foreach (var target in mesh.MorphTargets)
+            {
+                MorphTargets.Add(target.DeepCopy());
             }
         }
 
@@ -160,6 +174,10 @@ namespace MeshTopologyToolkit
             foreach (var drawCall in DrawCalls)
             {
                 result.DrawCalls.Add(drawCall.Clone());
+            }
+            foreach (var target in MorphTargets)
+            {
+                result.MorphTargets.Add(target.DeepCopy());
             }
             return result;
         }

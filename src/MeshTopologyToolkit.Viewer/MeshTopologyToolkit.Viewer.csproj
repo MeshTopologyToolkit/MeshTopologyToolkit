@@ -6,10 +6,18 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- dotnet tool: dotnet tool install -g MeshTopologyToolkit.Viewer, then run mtt-viewer -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>mtt-viewer</ToolCommandName>
+    <PackageId>MeshTopologyToolkit.Viewer</PackageId>
+    <Title>MeshTopologyToolkit Viewer</Title>
+    <Description>Cross-platform viewer for 3D models, animations, game maps and archives, read with MeshTopologyToolkit. Install as a dotnet tool and run mtt-viewer.</Description>
+    <PackageTags>dotnet-tool;viewer;3d;mesh;gltf;bsp</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
-	  <PackageReference Include="Cocona.Lite" Version="2.2.0" />
+	  <PackageReference Include="System.CommandLine" Version="3.0.0" />
 	  <PackageReference Include="Avalonia" Version="12.2.1" />
 	  <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
 	  <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
@@ -22,6 +30,7 @@
     <ProjectReference Include="..\MeshTopologyToolkit.Doom3\MeshTopologyToolkit.Doom3.csproj" />
     <ProjectReference Include="..\MeshTopologyToolkit.Lwo\MeshTopologyToolkit.Lwo.csproj" />
     <ProjectReference Include="..\MeshTopologyToolkit.Collada\MeshTopologyToolkit.Collada.csproj" />
+    <ProjectReference Include="..\MeshTopologyToolkit.Off\MeshTopologyToolkit.Off.csproj" />
     <ProjectReference Include="..\MeshTopologyToolkit.Fbx\MeshTopologyToolkit.Fbx.csproj" />
     <ProjectReference Include="..\MeshTopologyToolkit.Gltf\MeshTopologyToolkit.Gltf.csproj" />
     <ProjectReference Include="..\MeshTopologyToolkit.Stl\MeshTopologyToolkit.Stl.csproj" />

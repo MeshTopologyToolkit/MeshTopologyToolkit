@@ -23,6 +23,11 @@ namespace MeshTopologyToolkit
         IList<MeshLod> Lods { get; }
 
         /// <summary>
+        /// Morph targets (blend shapes). Each target's deltas are aligned element for element with the mesh's position and normal attributes.
+        /// </summary>
+        IList<MorphTarget> MorphTargets { get; }
+
+        /// <summary>
         /// Optional name for the mesh (for diagnostics, exporters, or scene organization).
         /// </summary>
         string? Name { get; set; }

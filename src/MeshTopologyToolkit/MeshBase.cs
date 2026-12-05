@@ -17,6 +17,11 @@ namespace MeshTopologyToolkit
         public IList<MeshDrawCall> DrawCalls => _drawCalls;
 
         /// <summary>
+        /// Morph targets (blend shapes) of the mesh. Their deltas are aligned with the position and normal attributes.
+        /// </summary>
+        public IList<MorphTarget> MorphTargets { get; } = new List<MorphTarget>();
+
+        /// <summary>
         /// The list of Level Of Detail definitions.
         /// </summary>
         public IList<MeshLod> Lods => _meshLods;

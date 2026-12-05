@@ -57,16 +57,38 @@ namespace MeshTopologyToolkit
                 _indices.Add(newIndex);
             }
 
+            var remaps = new Dictionary<MeshAttributeKey, IReadOnlyList<int>>();
             for (int attrIndex = 0; attrIndex < numAttrs; ++attrIndex)
             {
                 StridedListView<int> newIndexMap = new(stridedIndices.Indices, attrIndex, numAttrs, indexMap.Count);
                 _attributes.Add(attrKeys[attrIndex], attributes[attrIndex].Attribute.Remap(newIndexMap));
+                remaps[attrKeys[attrIndex]] = newIndexMap;
             }
 
             foreach (var drawCall in mesh.DrawCalls)
             {
                 DrawCalls.Add(drawCall.Clone());
             }
+
+            // The deltas of a morph target follow the elements of the position and normal attributes, so they take the same remapping.
+            foreach (var target in mesh.MorphTargets)
+            {
+                MorphTargets.Add(new MorphTarget(target.Name)
+                {
+                    PositionDeltas = RemapDeltas(target.PositionDeltas, remaps, MeshAttributeKey.Position),
+                    NormalDeltas = RemapDeltas(target.NormalDeltas, remaps, MeshAttributeKey.Normal),
+                });
+            }
+        }
+
+        private static IMeshVertexAttribute<Vector3>? RemapDeltas(IMeshVertexAttribute<Vector3>? deltas, Dictionary<MeshAttributeKey, IReadOnlyList<int>> remaps, MeshAttributeKey key)
+        {
+            if (deltas == null || !remaps.TryGetValue(key, out var map))
+                return null;
+            var remapped = deltas.Remap(map);
+            if (remapped is IMeshVertexAttribute<Vector3> typed)
+                return typed;
+            return remapped.TryCast<Vector3>(MeshVertexAttributeConverterProvider.Default, out var converted) ? converted : null;
         }
 
         /// <summary>
@@ -331,6 +353,10 @@ namespace MeshTopologyToolkit
             foreach (var drawCall in DrawCalls)
             {
                 result.DrawCalls.Add(drawCall.Clone());
+            }
+            foreach (var target in MorphTargets)
+            {
+                result.MorphTargets.Add(target.DeepCopy());
             }
             return result;
         }
