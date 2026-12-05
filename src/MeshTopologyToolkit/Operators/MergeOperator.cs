@@ -4,6 +4,10 @@ using System.Linq;
 
 namespace MeshTopologyToolkit.Operators
 {
+    /// <summary>
+    /// Merges all the meshes of a scene into one mesh on a single node.
+    /// Physics models and rigid body instances are not carried over: the nodes they are bound to no longer exist.
+    /// </summary>
     public class MergeOperator : IContentOperator
     {
         HashSet<Texture> _visitedTextures = new HashSet<Texture>();

@@ -19,6 +19,8 @@ namespace MeshTopologyToolkit
         private readonly Collection<Texture> _textures = new Collection<Texture>();
         private readonly Collection<Skin> _skins = new Collection<Skin>();
         private readonly Collection<Animation> _animations = new Collection<Animation>();
+        private readonly Collection<PhysicsModel> _physicsModels = new Collection<PhysicsModel>();
+        private readonly Collection<InstanceRigidBody> _physicsInstances = new Collection<InstanceRigidBody>();
 
         /// <summary>
         /// Transform to be applied when converting from file space to glTF space.
@@ -51,6 +53,31 @@ namespace MeshTopologyToolkit
         public IList<Skin> Skins => _skins;
 
         public IList<Animation> Animations => _animations;
+
+        /// <summary>
+        /// Physics models (COLLADA <c>library_physics_models</c>).
+        /// </summary>
+        public IList<PhysicsModel> PhysicsModels => _physicsModels;
+
+        /// <summary>
+        /// Rigid bodies placed on scene nodes (COLLADA <c>instance_rigid_body</c>).
+        /// </summary>
+        public IList<InstanceRigidBody> PhysicsInstances => _physicsInstances;
+
+        public bool Add(PhysicsModel model)
+        {
+            return _physicsModels.TryAdd(model);
+        }
+
+        /// <summary>
+        /// Adds a rigid body instance. Its physics model is added too, if the container doesn't have it yet.
+        /// </summary>
+        public bool Add(InstanceRigidBody instance)
+        {
+            if (instance != null)
+                _physicsModels.TryAdd(instance.Model);
+            return _physicsInstances.TryAdd(instance);
+        }
 
         public bool Add(Skin skin)
         {

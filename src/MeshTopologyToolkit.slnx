@@ -18,6 +18,8 @@
     <Project Path="MeshTopologyToolkit.Ase/MeshTopologyToolkit.Ase.csproj" />
     <Project Path="MeshTopologyToolkit.Bsp/MeshTopologyToolkit.Bsp.csproj" />
     <Project Path="MeshTopologyToolkit.Collada/MeshTopologyToolkit.Collada.csproj" />
+    <Project Path="MeshTopologyToolkit.Csg/MeshTopologyToolkit.Csg.csproj" />
+    <Project Path="MeshTopologyToolkit.Destruction/MeshTopologyToolkit.Destruction.csproj" />
     <Project Path="MeshTopologyToolkit.Doom/MeshTopologyToolkit.Doom.csproj" />
     <Project Path="MeshTopologyToolkit.Doom3/MeshTopologyToolkit.Doom3.csproj" />
     <Project Path="MeshTopologyToolkit.Dds/MeshTopologyToolkit.Dds.csproj" />

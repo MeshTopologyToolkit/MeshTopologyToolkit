@@ -73,7 +73,99 @@ namespace MeshTopologyToolkit.Operators
                 result.Add(Transform(asset));
             }
 
+            // Physics instances refer to nodes, so they are transformed after the scenes.
+            var bodies = new Dictionary<(PhysicsModel, RigidBody), RigidBody>();
+            var models = new Dictionary<PhysicsModel, PhysicsModel>();
+            foreach (var asset in container.PhysicsModels)
+            {
+                var model = Transform(asset, bodies);
+                models[asset] = model;
+                result.Add(model);
+            }
+
+            foreach (var instance in container.PhysicsInstances)
+            {
+                if (!models.TryGetValue(instance.Model, out var model) || !bodies.TryGetValue((instance.Model, instance.Body), out var body))
+                    continue;
+                var target = MapNode(instance.Target);
+                if (target != null)
+                    result.Add(new InstanceRigidBody(model, body, target));
+            }
+
             return result;
+        }
+
+        private PhysicsModel Transform(PhysicsModel model, Dictionary<(PhysicsModel, RigidBody), RigidBody> bodies)
+        {
+            var result = new PhysicsModel(model.Name);
+            foreach (var body in model.RigidBodies)
+            {
+                var copy = new RigidBody(body.Name)
+                {
+                    Dynamic = body.Dynamic,
+                    // Mass is a physical quantity: a transform moves and turns the body, it doesn't make it heavier.
+                    Mass = body.Mass,
+                };
+                var massFrame = Transform(new TRSTransform(body.MassFrameTranslation, body.MassFrameRotation)).ToTRS();
+                copy.MassFrameTranslation = massFrame.Translation;
+                copy.MassFrameRotation = massFrame.Rotation;
+                copy.Inertia = TransformInertia(body.Inertia, body.MassFrameRotation, massFrame.Rotation);
+                foreach (var shape in body.Shapes)
+                {
+                    copy.Shapes.Add(new PhysicsShape
+                    {
+                        ConvexMesh = shape.ConvexMesh != null ? Visit(shape.ConvexMesh) : null,
+                        Transform = Transform(shape.Transform),
+                        Mass = shape.Mass,
+                        Density = shape.Density,
+                        Material = shape.Material,
+                    });
+                }
+                bodies[(model, body)] = copy;
+                result.RigidBodies.Add(copy);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Expresses the moments of inertia about the axes of the transformed mass frame.
+        /// The moment about an axis stays the same physical quantity, so an operator that swaps or flips axes
+        /// (like <see cref="SpaceTransformOperator"/>) moves the values to the matching axes. Scale does not change them.
+        /// </summary>
+        private Vector3? TransformInertia(Vector3? inertia, Quaternion oldFrame, Quaternion newFrame)
+        {
+            if (inertia == null)
+                return null;
+
+            // The linear part of the transform, found by transforming the unit vectors.
+            Vector3 Map(Vector3 v) => Transform(new TRSTransform(v)).ToTRS().Translation;
+            var x = Map(Vector3.UnitX);
+            var y = Map(Vector3.UnitY);
+            var z = Map(Vector3.UnitZ);
+            var linear = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
+            if (!Matrix4x4.Invert(linear, out var inverse))
+                return inertia;
+
+            var value = inertia.Value;
+            var oldAxes = new[] { Vector3.Transform(Vector3.UnitX, oldFrame), Vector3.Transform(Vector3.UnitY, oldFrame), Vector3.Transform(Vector3.UnitZ, oldFrame) };
+            var moments = new[] { value.X, value.Y, value.Z };
+            var result = new float[3];
+            var newAxes = new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ };
+            for (int j = 0; j < 3; ++j)
+            {
+                // The new axis, as a direction of the old space.
+                var axis = Vector3.TransformNormal(Vector3.Transform(newAxes[j], newFrame), inverse);
+                var length = axis.Length();
+                if (!(length > 1e-6f))
+                    return inertia;
+                axis /= length;
+                for (int k = 0; k < 3; ++k)
+                {
+                    var along = Vector3.Dot(axis, oldAxes[k]);
+                    result[j] += moments[k] * along * along;
+                }
+            }
+            return new Vector3(result[0], result[1], result[2]);
         }
 
         protected Skin Visit(Skin skin) => Visit(_visitedSkins, skin, Transform);
