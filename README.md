@@ -41,7 +41,7 @@ dotnet tool install -g MeshTopologyToolkit.Viewer
 mtt-viewer --input path/to/model.glb
 ```
 
-It opens every format the toolkit reads (glTF, FBX, OBJ, game models and maps, files inside archives such as `pak`, `pk3` and `vpk`).
+It opens every format the toolkit reads (glTF, FBX, OBJ, Blender `.blend`, game models and maps, files inside archives such as `pak`, `pk3` and `vpk`).
 
 ## How to create a mesh from code
 

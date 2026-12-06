@@ -1,5 +1,6 @@
 using Avalonia.Platform.Storage;
 using MeshTopologyToolkit.Ase;
+using MeshTopologyToolkit.Blend;
 using MeshTopologyToolkit.Bsp;
 using MeshTopologyToolkit.Collada;
 using MeshTopologyToolkit.Doom;
@@ -35,6 +36,7 @@ public static class ViewerFileFormats
         new ObjectFileFormat(),
         new ColladaFileFormat(),
         new FbxFileFormat(),
+        new BlendFileFormat(),
         new Urho3DFileFormat(),
         new Urho3DAnimationFormat(),
         new BspFileFormat(),

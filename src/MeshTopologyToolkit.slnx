@@ -16,6 +16,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="MeshTopologyToolkit.Ase/MeshTopologyToolkit.Ase.csproj" />
+    <Project Path="MeshTopologyToolkit.Blend/MeshTopologyToolkit.Blend.csproj" />
     <Project Path="MeshTopologyToolkit.Bsp/MeshTopologyToolkit.Bsp.csproj" />
     <Project Path="MeshTopologyToolkit.Collada/MeshTopologyToolkit.Collada.csproj" />
     <Project Path="MeshTopologyToolkit.Csg/MeshTopologyToolkit.Csg.csproj" />
