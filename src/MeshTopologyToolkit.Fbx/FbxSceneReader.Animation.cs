@@ -29,6 +29,7 @@ namespace MeshTopologyToolkit.Fbx
                 // Model -> property -> channels in layer order.
                 var animated = new List<(FbxObject model, Dictionary<string, List<LayerChannel>> channels)>();
                 var lookup = new Dictionary<FbxObject, Dictionary<string, List<LayerChannel>>>();
+                var morphLayers = new Dictionary<FbxObject, List<MorphLayerChannel>>();
 
                 foreach (var layerLink in stack.ChildLinks)
                 {
@@ -43,6 +44,14 @@ namespace MeshTopologyToolkit.Fbx
                         var curveNode = nodeLink.Child;
                         if (curveNode.Class != "AnimationCurveNode")
                             continue;
+
+                        // The weight of a blend shape channel: an animation curve node on its DeformPercent property.
+                        var morphLink = curveNode.ParentLinks.FirstOrDefault(l => l.Property == "DeformPercent" && l.Parent.Is("Deformer", "BlendShapeChannel"));
+                        if (morphLink != null)
+                        {
+                            AddMorphLayer(morphLayers, morphLink.Parent, curveNode, weight, additive);
+                            continue;
+                        }
 
                         var channel = new LayerChannel { Weight = weight, Additive = additive };
                         channel.Defaults = new Vector3(
@@ -86,6 +95,7 @@ namespace MeshTopologyToolkit.Fbx
                     if (track != null)
                         animation.Tracks.Add(track);
                 }
+                AddMorphTracks(animation, morphLayers);
                 if (animation.Tracks.Count > 0)
                     _content.Add(animation);
             }

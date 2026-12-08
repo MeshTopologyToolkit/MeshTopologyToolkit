@@ -259,6 +259,7 @@ namespace MeshTopologyToolkit.Operators
             result.Name = node.Name;
             result.Transform = Transform(node.Transform);
             result.Mesh = Transform(node.Mesh);
+            result.MorphWeights = (float[]?)node.MorphWeights?.Clone();
             foreach (var child in node.Children)
             {
                 result.AddChild(Transform(child));
@@ -274,6 +275,7 @@ namespace MeshTopologyToolkit.Operators
             // The root can carry a transform and a mesh of its own, like any other node.
             result.Transform = Transform(scene.Transform);
             result.Mesh = Transform(scene.Mesh);
+            result.MorphWeights = (float[]?)scene.MorphWeights?.Clone();
             foreach (var child in scene.Children)
             {
                 result.AddChild(Transform(child));

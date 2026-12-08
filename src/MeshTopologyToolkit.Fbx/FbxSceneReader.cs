@@ -152,6 +152,7 @@ namespace MeshTopologyToolkit.Fbx
                     return;
                 meshData = data;
                 _meshes[geometry] = meshData;
+                ReadBlendShapes(geometry, meshData);
                 _content.Add(meshData.Mesh);
             }
 
@@ -183,10 +184,12 @@ namespace MeshTopologyToolkit.Fbx
                 helper.Transform = geometric.ToTransform();
                 helper.Mesh = reference;
                 node.AddChild(helper);
+                ApplyMorphDefaults(geometry, helper);
             }
             else
             {
                 node.Mesh = reference;
+                ApplyMorphDefaults(geometry, node);
             }
 
             foreach (var material in materials)

@@ -228,6 +228,10 @@ namespace MeshTopologyToolkit.Fbx
                     {
                         ParseNumber();
                     }
+                    else if (char.IsLetter(c) && TryParseNonFinite(false))
+                    {
+                        // "nan" or "inf" among the numbers: added to the run by TryParseNonFinite.
+                    }
                     else if (char.IsLetter(c) || c == '_')
                     {
                         FlushRun(node.Properties);
@@ -289,8 +293,15 @@ namespace MeshTopologyToolkit.Fbx
             {
                 int start = _pos;
                 bool isInt = true;
+                bool negative = false;
                 if (_s[_pos] == '-' || _s[_pos] == '+')
+                {
+                    negative = _s[_pos] == '-';
                     ++_pos;
+                }
+                // "-nan", "-inf": a sign in front of a word.
+                if (_pos < _s.Length && char.IsLetter(_s[_pos]) && TryParseNonFinite(negative))
+                    return;
                 while (_pos < _s.Length)
                 {
                     char c = _s[_pos];
@@ -311,6 +322,19 @@ namespace MeshTopologyToolkit.Fbx
                     else
                         break;
                 }
+                // The Microsoft C runtime prints a non-finite number as "1.#QNAN", "-1.#INF" or "1.#IND", and Character Creator
+                // writes such values (uninitialised morph data) into its files.
+                if (_pos < _s.Length && _s[_pos] == '#')
+                {
+                    int wordStart = _pos + 1;
+                    int wordEnd = wordStart;
+                    while (wordEnd < _s.Length && char.IsLetterOrDigit(_s[wordEnd]))
+                        ++wordEnd;
+                    bool infinity = string.Compare(_s, wordStart, "INF", 0, 3, StringComparison.OrdinalIgnoreCase) == 0;
+                    _pos = wordEnd;
+                    AddNonFinite(infinity ? (negative ? double.NegativeInfinity : double.PositiveInfinity) : double.NaN);
+                    return;
+                }
                 var token = _s.AsSpan(start, _pos - start);
                 if (!double.TryParse(token.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
                     throw new FormatException($"Invalid number '{token.ToString()}' at offset {start}.");
@@ -327,6 +351,36 @@ namespace MeshTopologyToolkit.Fbx
                 }
                 _run.Add(value);
                 _runLong.Add(longValue);
+            }
+
+            /// <summary>Reads the words "nan" and "inf"/"infinity" (any case, "nan" optionally followed by "(ind)" or "(snan)") as numbers. Leaves the position alone when the word is something else.</summary>
+            private bool TryParseNonFinite(bool negative)
+            {
+                int end = _pos;
+                while (end < _s.Length && char.IsLetter(_s[end]))
+                    ++end;
+                int length = end - _pos;
+                bool isNan = length == 3 && string.Compare(_s, _pos, "nan", 0, 3, StringComparison.OrdinalIgnoreCase) == 0;
+                bool isInf = (length == 3 && string.Compare(_s, _pos, "inf", 0, 3, StringComparison.OrdinalIgnoreCase) == 0)
+                    || (length == 8 && string.Compare(_s, _pos, "infinity", 0, 8, StringComparison.OrdinalIgnoreCase) == 0);
+                if (!isNan && !isInf)
+                    return false;
+                if (isNan && end < _s.Length && _s[end] == '(')
+                {
+                    int close = _s.IndexOf(')', end);
+                    if (close >= 0 && close - end <= 16)
+                        end = close + 1;
+                }
+                _pos = end;
+                AddNonFinite(isNan ? double.NaN : negative ? double.NegativeInfinity : double.PositiveInfinity);
+                return true;
+            }
+
+            private void AddNonFinite(double value)
+            {
+                _runAllInts = false;
+                _run.Add(value);
+                _runLong.Add(0);
             }
         }
     }
