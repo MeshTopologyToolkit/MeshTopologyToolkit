@@ -18,7 +18,7 @@ public sealed class DecodedImage
     public byte[] Rgba { get; }
 }
 
-/// <summary>Decodes a core <see cref="Texture"/> (PNG/JPEG/BMP/TGA/GIF by content, DDS by extension) to RGBA8. Never throws.</summary>
+/// <summary>Decodes a core <see cref="Texture"/> (PNG/JPEG/BMP/TGA/GIF by content, DDS and KTX by extension) to RGBA8. Never throws.</summary>
 public static class TextureDecoder
 {
     public static DecodedImage? Decode(Texture texture, Action<string>? log = null)
@@ -27,10 +27,10 @@ public static class TextureDecoder
         if (entry == null)
             return null;
 
-        // DDS is not a format stb knows, so skip the failing attempt (and its exception) for files named .dds.
-        bool dds = entry.Name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase);
-        if (dds && TryDecodeDds(entry, log) is { } ddsImage)
-            return ddsImage;
+        // DDS and KTX are not formats stb knows, so skip the failing attempt (and its exception) for files named .dds or .ktx.
+        bool gpuFormat = entry.Name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) || entry.Name.EndsWith(".ktx", StringComparison.OrdinalIgnoreCase);
+        if (gpuFormat && TryDecodeGpuFormat(entry, log) is { } gpuImage)
+            return gpuImage;
 
         try
         {
@@ -43,14 +43,14 @@ public static class TextureDecoder
             log?.Invoke($"Texture {entry.Name}: stb decode failed ({e.Message}); trying other formats.");
         }
 
-        return dds ? null : TryDecodeDds(entry, log);
+        return gpuFormat ? null : TryDecodeGpuFormat(entry, log);
     }
 
-    private static DecodedImage? TryDecodeDds(IFileSystemEntry entry, Action<string>? log)
+    private static DecodedImage? TryDecodeGpuFormat(IFileSystemEntry entry, Action<string>? log)
     {
         try
         {
-            if (new ImageFormatCollection(new DdsImageFormat()).TryRead(entry, out var image) && image.Count > 0)
+            if (new ImageFormatCollection(new DdsImageFormat(), new KtxImageFormat()).TryRead(entry, out var image) && image.Count > 0)
                 return ToRgba8(image[0]);
         }
         catch (Exception e)

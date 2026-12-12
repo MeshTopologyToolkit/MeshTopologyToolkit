@@ -9,7 +9,7 @@
 		<!-- NuGet Package Settings -->
 		<Authors>MeshTopologyToolkit contributors</Authors>
 		<Company>MeshTopologyToolkit</Company>
-		<Description>Reader and writer of Direct Draw Surface (.dds) images for MeshTopologyToolkit.</Description>
+		<Description>Reader and writer of Direct Draw Surface (.dds) and Khronos Texture (.ktx) images, including BC1-BC7 block compression, for MeshTopologyToolkit.</Description>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageProjectUrl>https://github.com/MeshTopologyToolkit/MeshTopologyToolkit</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/MeshTopologyToolkit/MeshTopologyToolkit.git</RepositoryUrl>
@@ -19,6 +19,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
 		<ProjectReference Include="..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
 	</ItemGroup>
 

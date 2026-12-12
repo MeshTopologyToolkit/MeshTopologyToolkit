@@ -393,7 +393,7 @@ model { ""func_static_1"" 1
     }
 
     [Fact]
-    public void BcDecoderDecodesDxt1Blocks()
+    public void BlockCompressionDecodesDxt1Blocks()
     {
         // c0 = white, c1 = black, every pixel uses index 0 (c0); the second block is the other way round.
         var data = new byte[]
@@ -401,9 +401,8 @@ model { ""func_static_1"" 1
             0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0xFF, 0xFF, 0x00, 0x00, 0x55, 0x55, 0x55, 0x55, // every index 1 = c1 (black)
         };
-        var pixels = new Color32[8 * 4];
-        BcDecoder.Decode(data, 0, 8, 4, pixels, 8, out var hasAlpha);
-        Assert.False(hasAlpha);
+        var pixels = BlockCompression.Decode(data, 0, 8, 4, BlockFormat.Bc1WithAlpha);
+        Assert.False(BlockCompression.HasTransparency(pixels));
         Assert.Equal(new Color32(255, 255, 255, 255), pixels[0]);
         Assert.Equal(new Color32(0, 0, 0, 255), pixels[4]);
     }

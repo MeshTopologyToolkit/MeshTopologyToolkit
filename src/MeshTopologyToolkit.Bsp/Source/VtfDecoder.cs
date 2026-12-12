@@ -196,8 +196,14 @@ internal static class VtfDecoder
 
     private static byte Expand5(int v) => (byte)((v << 3) | (v >> 2));
 
-    private static Color32 FromRgb565(int v) => BcDecoder.FromRgb565(v);
+    private static Color32 FromRgb565(int v) => BlockCompression.FromRgb565(v);
 
     private static void DecodeBc(byte[] d, int offset, int w, int h, Color32[] px, int blockSize, out bool hasAlpha, bool dxt5 = false)
-        => BcDecoder.Decode(d, offset, w, h, px, blockSize, out hasAlpha, dxt5);
+    {
+        var format = blockSize == 8 ? BlockFormat.Bc1WithAlpha : dxt5 ? BlockFormat.Bc3 : BlockFormat.Bc2;
+        var decoded = BlockCompression.Decode(d, offset, w, h, format);
+        Array.Copy(decoded, px, decoded.Length);
+        // Only BC1 reports alpha from its content; BC2/BC3 callers set it themselves.
+        hasAlpha = blockSize == 8 && BlockCompression.HasTransparency(decoded);
+    }
 }

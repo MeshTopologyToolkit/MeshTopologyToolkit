@@ -85,10 +85,10 @@ internal static class BImageDecoder
             switch (format)
             {
                 case FormatDxt1:
-                    BcDecoder.Decode(data, offset, width, height, pixels, 8, out _);
+                    Array.Copy(BlockCompression.Decode(data, offset, width, height, BlockFormat.Bc1WithAlpha), pixels, pixels.Length);
                     break;
                 case FormatDxt5:
-                    BcDecoder.Decode(data, offset, width, height, pixels, 16, out _, dxt5: true);
+                    Array.Copy(BlockCompression.Decode(data, offset, width, height, BlockFormat.Bc3), pixels, pixels.Length);
                     break;
                 case FormatRgba8:
                     if (size < pixels.Length * 4) return false;
@@ -119,7 +119,7 @@ internal static class BImageDecoder
                 case FormatRgb565:
                     if (size < pixels.Length * 2) return false;
                     for (int i = 0; i < pixels.Length; ++i)
-                        pixels[i] = BcDecoder.FromRgb565(data[offset + i * 2] << 8 | data[offset + i * 2 + 1]);
+                        pixels[i] = BlockCompression.FromRgb565(data[offset + i * 2] << 8 | data[offset + i * 2 + 1]);
                     break;
                 default:
                     return false;
