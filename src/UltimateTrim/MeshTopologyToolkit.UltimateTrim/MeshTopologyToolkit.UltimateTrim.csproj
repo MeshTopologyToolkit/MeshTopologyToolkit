@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<Description>Ultimate Trim toolkit: trim sheet description, trim texture generation and automatic mapping of meshes onto trims.</Description>
+		<PackageTags>utilities;dotnet;library;trim-sheet;uv</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="MeshTopologyToolkit.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.StbImageSharp\MeshTopologyToolkit.StbImageSharp.csproj" />
+	</ItemGroup>
+
+</Project>

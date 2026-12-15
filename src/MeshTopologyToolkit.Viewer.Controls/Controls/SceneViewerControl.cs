@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -28,6 +28,11 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
     private double _lastTime;
     private Avalonia.Point _lastPointer;
     private bool _hasLastPointer;
+
+    private Avalonia.Point _pressPosition;
+    private bool _pressCandidate;
+    private float _lastAspect = 1f;
+    private IReadOnlyList<OverlayLine>? _overlay;
 
     private GlContext? _glContext;
     private SceneRenderer? _renderer;
@@ -62,6 +67,14 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
     /// <summary>How meshes are drawn: shaded, flat (unlit), without textures, or as a wireframe.</summary>
     public ViewMode ViewMode { get; set; } = ViewMode.Shaded;
 
+    /// <summary>
+    /// When true (the default) every new <see cref="Content"/> frames the camera. Editors turn it off so that the view stays
+    /// where it is while the model is rebuilt; the first model is always framed.
+    /// </summary>
+    public bool AutoFrame { get; set; } = true;
+
+    private bool _hasFramed;
+
     /// <summary>The root node being displayed (live: it is the first scene of <see cref="Content"/>).</summary>
     public Node? SceneRoot => _sceneRoot;
 
@@ -70,6 +83,49 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
 
     /// <summary>The model currently displayed (a normalized copy of what was assigned to <see cref="Content"/>), e.g. for saving.</summary>
     public FileContainer? DisplayedContent => _content;
+
+    /// <summary>World space lines drawn on top of the scene, e.g. to outline a selection. Assign a new list to change them.</summary>
+    public IReadOnlyList<OverlayLine>? OverlayLines
+    {
+        get => _overlay;
+        set
+        {
+            _overlay = value;
+            RequestNextFrameRendering();
+        }
+    }
+
+    /// <summary>Raised when the left mouse button is pressed and released without moving the mouse (and without Alt, which orbits the camera).</summary>
+    public event Action<Avalonia.Point, KeyModifiers>? Clicked;
+
+    /// <summary>The world space ray through a point of the control (in device independent coordinates).</summary>
+    public bool TryGetPickRay(Avalonia.Point point, out Vector3 origin, out Vector3 direction)
+    {
+        origin = Camera.Position;
+        direction = Camera.Forward;
+        if (Bounds.Width < 1 || Bounds.Height < 1)
+            return false;
+        var viewProjection = Camera.GetView() * Camera.GetProjection(_lastAspect);
+        if (!Matrix4x4.Invert(viewProjection, out var inverse))
+            return false;
+        var x = (float)(point.X / Bounds.Width * 2.0 - 1.0);
+        var y = (float)(1.0 - point.Y / Bounds.Height * 2.0);
+        // Row vector convention: the clip space depth is 0 at the near plane and 1 at the far plane.
+        var near = Unproject(inverse, new Vector4(x, y, 0f, 1f));
+        var far = Unproject(inverse, new Vector4(x, y, 1f, 1f));
+        var d = far - near;
+        if (d.LengthSquared() < 1e-12f)
+            return false;
+        origin = near;
+        direction = Vector3.Normalize(d);
+        return true;
+    }
+
+    private static Vector3 Unproject(Matrix4x4 inverse, Vector4 clip)
+    {
+        var p = Vector4.Transform(clip, inverse);
+        return new Vector3(p.X, p.Y, p.Z) / p.W;
+    }
 
     /// <summary>Raised on the UI thread after <see cref="Content"/> changed (clips and bounds are available).</summary>
     public event Action? ContentChanged;
@@ -194,6 +250,9 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
         _input.SetButton(ViewMouseButton.Right, point.Properties.IsRightButtonPressed);
         _lastPointer = point.Position;
         _hasLastPointer = true;
+        _pressPosition = point.Position;
+        _pressCandidate = point.Properties.IsLeftButtonPressed && !point.Properties.IsMiddleButtonPressed && !point.Properties.IsRightButtonPressed
+            && (e.KeyModifiers & KeyModifiers.Alt) == 0;
         e.Pointer.Capture(this);
         e.Handled = true;
         RequestNextFrameRendering();
@@ -218,6 +277,13 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
         _input.SetButton(ViewMouseButton.Left, point.Properties.IsLeftButtonPressed);
         _input.SetButton(ViewMouseButton.Middle, point.Properties.IsMiddleButtonPressed);
         _input.SetButton(ViewMouseButton.Right, point.Properties.IsRightButtonPressed);
+        if (_pressCandidate && !point.Properties.IsLeftButtonPressed)
+        {
+            _pressCandidate = false;
+            var moved = point.Position - _pressPosition;
+            if (moved.X * moved.X + moved.Y * moved.Y <= 16)
+                Clicked?.Invoke(point.Position, e.KeyModifiers);
+        }
         if (!point.Properties.IsLeftButtonPressed && !point.Properties.IsMiddleButtonPressed && !point.Properties.IsRightButtonPressed)
             e.Pointer.Capture(null);
         RequestNextFrameRendering();
@@ -267,13 +333,17 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
         int width = Math.Max(1, (int)(Bounds.Width * scaling));
         int height = Math.Max(1, (int)(Bounds.Height * scaling));
         float aspect = width / (float)height;
+        _lastAspect = aspect;
 
         if (_sceneDirty)
         {
             _sceneDirty = false;
             _renderer.SetScene(_sceneRoot);
-            if (!_renderer.Bounds.IsEmpty)
+            if (!_renderer.Bounds.IsEmpty && (AutoFrame || !_hasFramed))
+            {
                 Camera.FrameBounds(_renderer.Bounds, aspect);
+                _hasFramed = true;
+            }
             _input.Clear();
         }
 
@@ -298,6 +368,7 @@ public class SceneViewerControl : OpenGlControlBase, ICustomHitTest
             ShowBones = ShowBones,
             ShowAxes = ShowAxes,
             PixelScale = (float)scaling,
+            OverlayLines = _overlay,
         });
 
         // Keep rendering while something is changing; otherwise input and content changes request the next frame.

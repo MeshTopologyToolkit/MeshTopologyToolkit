@@ -1,4 +1,5 @@
 ﻿using Cocona;
+using MeshTopologyToolkit.UltimateTrim;
 using MeshTopologyToolkit.Operators;
 using System.Numerics;
 

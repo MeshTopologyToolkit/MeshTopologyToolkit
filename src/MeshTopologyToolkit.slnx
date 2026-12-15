@@ -9,10 +9,14 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="MeshTopologyToolkit.BasRelief/MeshTopologyToolkit.BasRelief.csproj" />
-    <Project Path="MeshTopologyToolkit.TrimGenerator/MeshTopologyToolkit.TrimGenerator.csproj" />
     <Project Path="MeshTopologyToolkit.Viewer/MeshTopologyToolkit.Viewer.csproj" />
     <Project Path="MeshTopologyToolkit.Viewer.Controls/MeshTopologyToolkit.Viewer.Controls.csproj" />
     <Project Path="Sandbox/Sandbox.csproj" />
+  </Folder>
+  <Folder Name="/UltimateTrim/">
+    <Project Path="UltimateTrim/MeshTopologyToolkit.UltimateTrim/MeshTopologyToolkit.UltimateTrim.csproj" />
+    <Project Path="UltimateTrim/MeshTopologyToolkit.TrimGenerator/MeshTopologyToolkit.TrimGenerator.csproj" />
+    <Project Path="UltimateTrim/MeshTopologyToolkit.UltimateTrim.Editor/MeshTopologyToolkit.UltimateTrim.Editor.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="MeshTopologyToolkit.Ase/MeshTopologyToolkit.Ase.csproj" />

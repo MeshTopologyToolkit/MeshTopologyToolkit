@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- dotnet tool: dotnet tool install -g MeshTopologyToolkit.UltimateTrim.Editor, then run trimedit -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>trimedit</ToolCommandName>
+    <PackageId>MeshTopologyToolkit.UltimateTrim.Editor</PackageId>
+    <Title>MeshTopologyToolkit Ultimate Trim Editor</Title>
+    <Description>Visual editor for the mapping of model surfaces to the trims of an Ultimate Trim sheet. Install as a dotnet tool and run trimedit.</Description>
+    <PackageTags>dotnet-tool;trim-sheet;uv;3d;mesh</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="3.0.0" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MeshTopologyToolkit.UltimateTrim\MeshTopologyToolkit.UltimateTrim.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Ase\MeshTopologyToolkit.Ase.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Blend\MeshTopologyToolkit.Blend.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Collada\MeshTopologyToolkit.Collada.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Fbx\MeshTopologyToolkit.Fbx.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Gltf\MeshTopologyToolkit.Gltf.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Lwo\MeshTopologyToolkit.Lwo.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Obj\MeshTopologyToolkit.Obj.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Off\MeshTopologyToolkit.Off.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Stl\MeshTopologyToolkit.Stl.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.StbImageSharp\MeshTopologyToolkit.StbImageSharp.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Viewer.Controls\MeshTopologyToolkit.Viewer.Controls.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
+  </ItemGroup>
+
+</Project>

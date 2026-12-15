@@ -1,4 +1,5 @@
 ﻿using MeshTopologyToolkit.TrimGenerator;
+using MeshTopologyToolkit.UltimateTrim;
 using System.Numerics;
 
 namespace MeshTopologyToolkit.Tests;

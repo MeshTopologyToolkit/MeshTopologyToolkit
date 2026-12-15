@@ -69,7 +69,9 @@ jobs:
           dotnet pack "src/MeshTopologyToolkit.Stl/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Svg/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.SystemDrawing/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
-          dotnet pack "src/MeshTopologyToolkit.TrimGenerator/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/UltimateTrim/MeshTopologyToolkit.TrimGenerator/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/UltimateTrim/MeshTopologyToolkit.UltimateTrim/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
+          dotnet pack "src/UltimateTrim/MeshTopologyToolkit.UltimateTrim.Editor/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Urho3D/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
           dotnet pack "src/MeshTopologyToolkit.Viewer/" --configuration Release /p:PackageVersion=$BUILD_VERSION --no-build --output ./output
 

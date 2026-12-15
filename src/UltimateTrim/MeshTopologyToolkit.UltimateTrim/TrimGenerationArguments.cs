@@ -1,7 +1,6 @@
-﻿using Microsoft.VisualBasic;
-using System.Numerics;
+﻿using System.Numerics;
 
-namespace MeshTopologyToolkit.TrimGenerator
+namespace MeshTopologyToolkit.UltimateTrim
 {
     public class TrimGenerationArguments
     {
@@ -77,7 +76,7 @@ namespace MeshTopologyToolkit.TrimGenerator
             return PixelsToUnits * BevelInPixels * resolusion / (2.0f * MathF.Tan(fovInDegrees * 0.5f * MathF.PI / 180.0f));
         }
 
-        internal TrimRecepie FindMatchingRecepie(float height)
+        public TrimRecepie FindMatchingRecepie(float height)
         {
             var recepie = TrimRecepies[0];
             var bestDiviation = float.MaxValue;

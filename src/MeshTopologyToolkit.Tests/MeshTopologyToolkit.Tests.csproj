@@ -33,7 +33,8 @@
 		<ProjectReference Include="..\MeshTopologyToolkit.SharpEXR\MeshTopologyToolkit.SharpEXR.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Stl\MeshTopologyToolkit.Stl.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Svg\MeshTopologyToolkit.Svg.csproj" />
-		<ProjectReference Include="..\MeshTopologyToolkit.TrimGenerator\MeshTopologyToolkit.TrimGenerator.csproj" />
+		<ProjectReference Include="..\UltimateTrim\MeshTopologyToolkit.TrimGenerator\MeshTopologyToolkit.TrimGenerator.csproj" />
+		<ProjectReference Include="..\UltimateTrim\MeshTopologyToolkit.UltimateTrim\MeshTopologyToolkit.UltimateTrim.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Urho3D\MeshTopologyToolkit.Urho3D.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Viewer.Controls\MeshTopologyToolkit.Viewer.Controls.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Dds\MeshTopologyToolkit.Dds.csproj" />

@@ -1,6 +1,6 @@
 ﻿using System.Numerics;
 
-namespace MeshTopologyToolkit.TrimGenerator
+namespace MeshTopologyToolkit.UltimateTrim
 {
     /// <summary>
     /// Describes parameters required to generate a single trim element (texture region + geometry size).

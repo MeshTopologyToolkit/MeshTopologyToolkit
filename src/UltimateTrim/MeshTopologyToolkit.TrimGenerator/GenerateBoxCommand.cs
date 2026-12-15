@@ -1,4 +1,5 @@
 ﻿using Cocona;
+using MeshTopologyToolkit.UltimateTrim;
 using MeshTopologyToolkit.Operators;
 using System.Numerics;
 
@@ -42,28 +43,7 @@ namespace MeshTopologyToolkit.TrimGenerator
 
 
         public static Material BuildMaterial(bool normalMap, bool checkerMap, string? albedo, TrimGenerationArguments args)
-        {
-            var material = new Material("Default", new Vector4(1.0f, 1.0f, 1.0f, 1.0f));
-
-            if (!string.IsNullOrEmpty(albedo))
-            {
-                material.SetTexture(MaterialParam.BaseColor, new Texture(new FileSystemEntry(albedo)));
-            }
-
-            if (normalMap)
-            {
-                var normalTexture = GenerateNormalMapCommand.BuildPng(args);
-                material.SetTexture(MaterialParam.Normal, new Texture(normalTexture));
-            }
-
-            if (checkerMap)
-            {
-                var albedoTexture = GenerateCheckerMapCommand.BuildPng(args.WidthInPixels, args.HeightInPixels, 4, args.TrimRecepies[0].HeightInPixels, 0);
-                material.SetTexture(MaterialParam.BaseColor, new Texture(albedoTexture));
-            }
-
-            return material;
-        }
+            => TrimMaterial.Create(normalMap, checkerMap, albedo, args);
 
         public static UnifiedIndexedMesh BuildBoxMesh(Vector3 size, TrimGenerationArguments args, BoxBuilder boxAttributes)
         {

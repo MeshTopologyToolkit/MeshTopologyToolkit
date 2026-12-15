@@ -1,9 +1,12 @@
-using System.Numerics;
+﻿using System.Numerics;
 using MeshTopologyToolkit.Viewer.Playback;
 using MeshTopologyToolkit.Viewer.Lighting;
 using Silk.NET.OpenGL;
 
 namespace MeshTopologyToolkit.Viewer.Rendering;
+
+/// <summary>A line segment in world space and its color.</summary>
+public readonly record struct OverlayLine(Vector3 From, Vector3 To, Vector4 Color);
 
 /// <summary>Everything the renderer needs to draw one frame.</summary>
 public sealed class RenderFrame
@@ -29,6 +32,9 @@ public sealed class RenderFrame
 
     /// <summary>Draw the X/Y/Z orientation gizmo in the top-right corner.</summary>
     public bool ShowAxes { get; set; } = true;
+
+    /// <summary>Extra world space lines drawn on top of the scene (selection outlines and the like).</summary>
+    public IReadOnlyList<OverlayLine>? OverlayLines { get; set; }
 
     /// <summary>Device pixels per logical pixel (render scaling), so the gizmo has the same size on HiDPI screens.</summary>
     public float PixelScale { get; set; } = 1f;
@@ -219,6 +225,12 @@ public sealed class SceneRenderer : IDisposable
             gl.BindVertexArray(0);
             if (frame.ShowBones)
                 DrawBones(viewProjection);
+            if (frame.OverlayLines is { Count: > 0 } overlay)
+            {
+                foreach (var line in overlay)
+                    _lines.Add(line.From, line.To, line.Color);
+                _lines.Flush(viewProjection);
+            }
         }
 
         if (frame.ShowAxes)

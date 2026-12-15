@@ -1,7 +1,7 @@
 ﻿using MeshTopologyToolkit.Operators;
 using System.Numerics;
 
-namespace MeshTopologyToolkit.TrimGenerator
+namespace MeshTopologyToolkit.UltimateTrim
 {
     public class BoxBuilder
     {
@@ -155,27 +155,7 @@ namespace MeshTopologyToolkit.TrimGenerator
         }
 
         public (float, float) GetSliceFactors(float requestedSize, float actualSize, float bevelSize)
-        {
-            var scale = requestedSize / actualSize;
-            if (scale < 0)
-                scale = 1.0f / scale;
-
-            var deviation = MathF.Abs(1.0f - scale) * 100.0f;
-            if (deviation < _maxDeviation)
-                return (1.0f, 0.0f);
-
-            if (requestedSize < actualSize)
-            {
-                var bevelFactor = MathF.Min(2.0f * bevelSize / requestedSize, 0.5f);
-                return (1.0f - bevelFactor, bevelFactor);
-            }
-            else
-            {
-                var fullWidthA = Math.Max(actualSize - 2.0f * bevelSize, bevelSize);
-                var fullWidthB = requestedSize - fullWidthA;
-                return (fullWidthA / requestedSize, fullWidthB / requestedSize);
-            }
-        }
+            => TrimSlicer.GetSliceFactors(requestedSize, actualSize, bevelSize, _maxDeviation);
     }
 
 }

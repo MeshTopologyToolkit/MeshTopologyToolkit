@@ -7,6 +7,8 @@ namespace MeshTopologyToolkit.TrimGenerator
         {
             CoconaLiteApp.Run(new[] {
                 typeof(PrintInfoCommand),
+                typeof(GenerateSheetCommand),
+                typeof(UnwrapCommand),
                 typeof(GenerateBoxCommand),
                 typeof(GenerateBoxPaletteCommand),
                 typeof(GenerateBrickWallCommand),

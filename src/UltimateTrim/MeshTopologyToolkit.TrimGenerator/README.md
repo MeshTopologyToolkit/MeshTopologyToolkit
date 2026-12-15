@@ -130,3 +130,25 @@ Options:
   --help                       Show help message
 ```
 
+## Sheet description file
+
+`trimgen sheet` writes the trim layout as a JSON file that `unwrap` and the trim editor (`trimedit`) can load, so the normal map and the mapping always use the same trims.
+
+```bash
+trimgen sheet -t 16 -t 32 -t 64 -t 128 -t 256 -o sheet.json
+```
+
+## Mapping an existing model to the trims
+
+`unwrap` loads a model, finds its surfaces and gives them UVs on the closest trims of the sheet.
+
+```bash
+trimgen unwrap -i model.fbx --sheet sheet.json -n -c -o model.glb
+```
+
+- Flat regions (faces within `--planar-angle`) become **planar** charts. Narrow facets that bend around a common axis (cylinders, rounded edges, within `--band-angle`) are unrolled as **band** charts.
+- The short side of each chart picks the trim, the long side runs along the trim. Charts are cut at the bevels the same way `box` does it (`--max-deviation`).
+- The result is written together with `model.trimmap.json`, which lists every chart and its trim, rotation, flips, density and snapping. Pass it back with `--mapping model.trimmap.json` to re-apply manual changes made in `trimedit`; charts of a changed model are matched by position and only locked charts keep their settings.
+- Models are read in glTF space (meters), so sizes match `--width-in-units`.
+
+Visual editor: `dotnet tool install -g MeshTopologyToolkit.UltimateTrim.Editor`, then `trimedit --input model.fbx`. Click a surface (or an island in the trim sheet view) to select it, then change its trim, rotation, flips, density and snapping, merge or split charts, undo, and save the mapping or export the model.

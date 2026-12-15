@@ -1,4 +1,5 @@
 ﻿using Cocona;
+using MeshTopologyToolkit.UltimateTrim;
 
 namespace MeshTopologyToolkit.TrimGenerator
 {
