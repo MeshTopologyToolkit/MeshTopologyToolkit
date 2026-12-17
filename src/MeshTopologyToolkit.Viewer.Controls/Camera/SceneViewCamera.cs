@@ -2,6 +2,35 @@ using System.Numerics;
 
 namespace MeshTopologyToolkit.Viewer.Camera;
 
+/// <summary>Which mouse and key scheme drives the camera.</summary>
+public enum CameraNavigation
+{
+    /// <summary>Unity scene view: RMB fly, MMB pan, Alt+LMB orbit, F frames.</summary>
+    Unity,
+    /// <summary>3ds Max: MMB pan, Alt+MMB orbit, Ctrl+Alt+MMB dolly, wheel zooms at the cursor. Keys and LMB/RMB are left to the host.</summary>
+    Max,
+}
+
+public enum ProjectionMode
+{
+    Perspective,
+    Orthographic,
+}
+
+/// <summary>The named views of a modeling viewport. All of them look along the canonical axes (glTF space), whatever the display convention is.</summary>
+public enum ViewPreset
+{
+    Perspective,
+    /// <summary>An orthographic view at a free angle, e.g. after orbiting a Top view.</summary>
+    User,
+    Top,
+    Bottom,
+    Front,
+    Back,
+    Left,
+    Right,
+}
+
 /// <summary>
 /// Camera controlled like the Unity editor's Scene view (ported from Toe.Engine's SceneViewCamera).
 /// <list type="bullet">
@@ -17,7 +46,7 @@ public sealed class SceneViewCamera
 {
     private enum Mode { None, Fly, Pan, Orbit, Dolly }
 
-    private const float MaxPitch = 89f * MathF.PI / 180f;
+    private const float MaxPitch = MathF.PI / 2f;
     private const float RampSeconds = 2f;
     private const float DefaultNear = 0.1f;
     private const float DefaultFar = 1000f;
@@ -35,7 +64,7 @@ public sealed class SceneViewCamera
     /// <summary>Rotation about Y in radians; positive turns toward -X.</summary>
     public float Yaw { get; set; }
 
-    /// <summary>Rotation about X in radians; positive looks up. Clamped to +-89 degrees while the camera is driven by input.</summary>
+    /// <summary>Rotation about X in radians; positive looks up. Clamped to +-90 degrees while the camera is driven by input (the Top and Bottom views are exactly +-90).</summary>
     public float Pitch { get; set; }
 
     /// <summary>Distance from the camera to the orbit/zoom pivot.</summary>
@@ -46,6 +75,17 @@ public sealed class SceneViewCamera
 
     /// <summary>Vertical field of view in radians.</summary>
     public float FieldOfView { get; set; } = MathF.PI / 4f;
+
+    /// <summary>
+    /// Distance from the pivot to the farthest point of the scene along any direction. The orthographic depth range is derived from it
+    /// (and from the pivot distance), which keeps depth precision high; 0 = unknown.
+    /// </summary>
+    public float SceneExtent { get; set; }
+
+    /// <summary>Center and radius of the scene's bounding sphere. The perspective clip planes are fitted around it every frame (radius 0 = unknown).</summary>
+    public Vector3 SceneCenter { get; set; }
+
+    public float SceneRadius { get; set; }
 
     public float NearPlane { get; private set; } = DefaultNear;
 
@@ -82,12 +122,69 @@ public sealed class SceneViewCamera
 
     public Vector3 Pivot => Position + Forward * PivotDistance;
 
+    /// <summary>The mouse and key scheme. <see cref="CameraNavigation.Unity"/> is the default.</summary>
+    public CameraNavigation Navigation { get; set; } = CameraNavigation.Unity;
+
+    private ProjectionMode _projection;
+
+    /// <summary>
+    /// Perspective or orthographic. The orthographic view shows the same height at the pivot as the perspective one,
+    /// so switching keeps the apparent size.
+    /// </summary>
+    public ProjectionMode Projection
+    {
+        get => _projection;
+        set
+        {
+            if (_projection == value)
+                return;
+            _projection = value;
+            // The named view must follow the projection: perspective is the Perspective view, an orthographic one at a free angle is User.
+            _currentView = value == ProjectionMode.Perspective ? ViewPreset.Perspective : (_currentView == ViewPreset.Perspective ? ViewPreset.User : _currentView);
+            ViewChanged?.Invoke();
+        }
+    }
+
+    private ViewPreset _currentView = ViewPreset.Perspective;
+
+    /// <summary>The named view the camera is in; becomes <see cref="ViewPreset.User"/> when an orthographic preset is orbited.</summary>
+    public ViewPreset CurrentView => _currentView;
+
+    /// <summary>Raised when <see cref="Projection"/> or <see cref="CurrentView"/> changed.</summary>
+    public event Action? ViewChanged;
+
+    /// <summary>When set (Max navigation), orbiting turns around this point instead of the pivot, e.g. the center of the selection.</summary>
+    public Vector3? OrbitCenter { get; set; }
+
+    /// <summary>
+    /// Switches to a named view around the current pivot. <see cref="ViewPreset.Perspective"/> goes back to the perspective projection
+    /// (keeping the orientation); <see cref="ViewPreset.User"/> keeps the orientation and goes orthographic; the others look along an axis.
+    /// </summary>
+    public void SetView(ViewPreset view)
+    {
+        var pivot = Pivot;
+        switch (view)
+        {
+            case ViewPreset.Top: Yaw = 0f; Pitch = -MathF.PI / 2f; break;
+            case ViewPreset.Bottom: Yaw = 0f; Pitch = MathF.PI / 2f; break;
+            case ViewPreset.Front: Yaw = 0f; Pitch = 0f; break;
+            case ViewPreset.Back: Yaw = MathF.PI; Pitch = 0f; break;
+            case ViewPreset.Left: Yaw = -MathF.PI / 2f; Pitch = 0f; break;
+            case ViewPreset.Right: Yaw = MathF.PI / 2f; Pitch = 0f; break;
+        }
+        Position = pivot - Forward * PivotDistance;
+        _currentView = view;
+        _projection = view == ViewPreset.Perspective ? ProjectionMode.Perspective : ProjectionMode.Orthographic;
+        _mode = Mode.None;
+        ViewChanged?.Invoke();
+    }
+
     public void Update(float deltaSeconds, ViewportInput input)
     {
         var positionBefore = Position;
         float yawBefore = Yaw, pitchBefore = Pitch, distanceBefore = PivotDistance;
 
-        if (input.WasKeyPressed(ViewKey.F) && _lastBounds.HasValue)
+        if (Navigation == CameraNavigation.Unity && input.WasKeyPressed(ViewKey.F) && _lastBounds.HasValue)
             FrameBounds(_lastBounds.Value, _lastAspect);
 
         UpdateMode(input);
@@ -99,7 +196,10 @@ public sealed class SceneViewCamera
                 Fly(input, dx, dy, deltaSeconds);
                 break;
             case Mode.Pan:
-                Pan(dx, dy);
+                if (Navigation == CameraNavigation.Max)
+                    PanExact(dx, dy, input.ViewportHeight);
+                else
+                    Pan(dx, dy);
                 break;
             case Mode.Orbit:
                 Orbit(dx, dy);
@@ -109,7 +209,12 @@ public sealed class SceneViewCamera
                 break;
             default:
                 if (input.WheelDelta != 0f)
-                    SetDistance(PivotDistance * MathF.Pow(0.9f, input.WheelDelta));
+                {
+                    if (Navigation == CameraNavigation.Max)
+                        ZoomAtPointer(MathF.Pow(0.9f, input.WheelDelta), input.PointerNdcX, input.PointerNdcY);
+                    else
+                        SetDistance(PivotDistance * MathF.Pow(0.9f, input.WheelDelta));
+                }
                 break;
         }
         if (_mode != Mode.Fly)
@@ -129,14 +234,40 @@ public sealed class SceneViewCamera
     public Matrix4x4 GetProjection(float aspect)
     {
         _lastAspect = aspect > 0f ? aspect : 1f;
-        return Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, _lastAspect, NearPlane, FarPlane);
+        if (Projection == ProjectionMode.Orthographic)
+        {
+            // Near is behind the camera so that nothing in front of the pivot plane is clipped when zoomed far out.
+            float halfHeight = MathF.Max(PivotDistance, 1e-6f) * MathF.Tan(FieldOfView * 0.5f);
+            // The range around the pivot plane covers the scene and the zoomed view, but not the whole far plane.
+            float range = MathF.Min(FarPlane, MathF.Max(MathF.Max(PivotDistance * 4f, SceneExtent * 1.1f), 10f));
+            return Matrix4x4.CreateOrthographic(halfHeight * 2f * _lastAspect, halfHeight * 2f, -range, range);
+        }
+        // A wide near/far range wastes depth buffer precision, and the depth tested overlays (hidden edges) then show through.
+        // Fit the planes to the scene as seen from the camera; never nearer than the planes chosen for the framed scene.
+        float near = NearPlane;
+        float far = FarPlane;
+        if (SceneRadius > 0f)
+        {
+            float distance = Vector3.Distance(Position, SceneCenter);
+            float fittedNear = (distance - SceneRadius * 1.1f) * 0.9f;
+            if (fittedNear > near)
+                near = fittedNear;
+            float fittedFar = (distance + SceneRadius * 1.1f) * 3f;
+            far = MathF.Max(MathF.Min(far, fittedFar), near * 4f);
+        }
+        return Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, _lastAspect, near, far);
     }
 
     /// <summary>
     /// Places the camera to see <paramref name="bounds"/> entirely from a 3/4 view and scales speed, pivot and clip planes to its size.
     /// <paramref name="aspect"/> (width / height) is used so the box also fits horizontally; pass 1 if unknown.
     /// </summary>
-    public void FrameBounds(BoundingBox3 bounds, float aspect = 1f)
+    public void FrameBounds(BoundingBox3 bounds, float aspect = 1f) => Frame(bounds, aspect, keepOrientation: false);
+
+    /// <summary>Like <see cref="FrameBounds"/> but keeps the orientation and the projection (Max's Zoom Extents).</summary>
+    public void ZoomExtents(BoundingBox3 bounds, float aspect = 1f) => Frame(bounds, aspect, keepOrientation: true);
+
+    private void Frame(BoundingBox3 bounds, float aspect, bool keepOrientation)
     {
         _lastBounds = bounds;
         _lastAspect = aspect > 0f ? aspect : 1f;
@@ -160,8 +291,11 @@ public sealed class SceneViewCamera
         float halfHorizontal = MathF.Atan(MathF.Tan(halfVertical) * _lastAspect);
         float distance = radius / MathF.Sin(MathF.Min(halfVertical, halfHorizontal)) * 1.1f;
 
-        Yaw = 45f * MathF.PI / 180f;
-        Pitch = -25f * MathF.PI / 180f;
+        if (!keepOrientation)
+        {
+            Yaw = 45f * MathF.PI / 180f;
+            Pitch = -25f * MathF.PI / 180f;
+        }
         PivotDistance = distance;
         Position = center - Forward * distance;
 
@@ -195,7 +329,17 @@ public sealed class SceneViewCamera
     /// <summary>A drag picks its mode when the button goes down and keeps it until that button is released.</summary>
     private void UpdateMode(ViewportInput input)
     {
-        if (_mode == Mode.None)
+        if (_mode == Mode.None && Navigation == CameraNavigation.Max)
+        {
+            if (input.WasButtonPressed(ViewMouseButton.Middle))
+            {
+                if (!input.IsKeyDown(ViewKey.Alt))
+                    _mode = Mode.Pan;
+                else
+                    _mode = input.IsKeyDown(ViewKey.Ctrl) ? Mode.Dolly : Mode.Orbit;
+            }
+        }
+        else if (_mode == Mode.None)
         {
             bool alt = input.IsKeyDown(ViewKey.Alt);
             if (input.WasButtonPressed(ViewMouseButton.Left) && alt)
@@ -209,7 +353,7 @@ public sealed class SceneViewCamera
             _mode = Mode.None;
     }
 
-    private static ViewMouseButton ButtonOf(Mode mode) => mode switch
+    private ViewMouseButton ButtonOf(Mode mode) => Navigation == CameraNavigation.Max ? ViewMouseButton.Middle : mode switch
     {
         Mode.Orbit => ViewMouseButton.Left,
         Mode.Pan => ViewMouseButton.Middle,
@@ -258,11 +402,68 @@ public sealed class SceneViewCamera
         Position += (Up * dy - Right * dx) * scale;
     }
 
+    /// <summary>Turns the camera around the orbit center (or the pivot) by a mouse drag of this many pixels, like the Orbit navigation button.</summary>
+    public void OrbitBy(float dx, float dy) => Orbit(dx, dy);
+
+    /// <summary>Moves the scene with a mouse drag of this many pixels (Pan navigation button).</summary>
+    public void PanBy(float dx, float dy, float viewportHeight) => PanExact(dx, dy, viewportHeight);
+
+    /// <summary>Moves toward (negative) or away from (positive) the pivot by a vertical drag in pixels (Zoom navigation button).</summary>
+    public void ZoomBy(float dy) => SetDistance(MathF.Max(PivotDistance * MathF.Pow(1.01f, dy), MinPivotDistance));
+
+    /// <summary>Widens (positive) or narrows the perspective field of view by a vertical drag in pixels.</summary>
+    public void FieldOfViewBy(float dy) =>
+        FieldOfView = Math.Clamp(FieldOfView + dy * 0.2f * MathF.PI / 180f, 10f * MathF.PI / 180f, 120f * MathF.PI / 180f);
+
     private void Orbit(float dx, float dy)
     {
-        var pivot = Pivot;
-        Look(dx, dy);
-        Position = pivot - Forward * PivotDistance;
+        if (OrbitCenter is { } center)
+        {
+            // Rotate about the center: it keeps its place on the screen and its distance from the camera.
+            var local = Vector3.Transform(center - Position, Quaternion.Inverse(Rotation));
+            Look(dx, dy);
+            Position = center - Vector3.Transform(local, Rotation);
+        }
+        else
+        {
+            var pivot = Pivot;
+            Look(dx, dy);
+            Position = pivot - Forward * PivotDistance;
+        }
+        if ((dx != 0f || dy != 0f) && _currentView != ViewPreset.Perspective && _currentView != ViewPreset.User)
+        {
+            _currentView = ViewPreset.User;
+            ViewChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Pans so that the point under the cursor follows the mouse exactly: pixels are converted to world units at the pivot depth.
+    /// Without a known viewport height the fixed <see cref="PanSensitivity"/> is used.
+    /// </summary>
+    private void PanExact(float dx, float dy, float viewportHeight)
+    {
+        if (!(viewportHeight > 0f))
+        {
+            Pan(dx, dy);
+            return;
+        }
+        float worldPerPixel = 2f * PivotDistance * MathF.Tan(FieldOfView * 0.5f) / viewportHeight;
+        Position += (Up * dy - Right * dx) * worldPerPixel;
+    }
+
+    /// <summary>
+    /// Zooms by <paramref name="factor"/> (below 1 zooms in) keeping the point under the pointer fixed on screen, in both projections.
+    /// </summary>
+    private void ZoomAtPointer(float factor, float ndcX, float ndcY)
+    {
+        float distance = PivotDistance;
+        float target = MathF.Max(distance * factor, MinPivotDistance);
+        float f = target / distance;
+        float t = MathF.Tan(FieldOfView * 0.5f);
+        var toPoint = Forward + Right * (ndcX * t * _lastAspect) + Up * (ndcY * t);
+        Position += toPoint * (distance * (1f - f));
+        PivotDistance = target;
     }
 
     /// <summary>

@@ -176,15 +176,39 @@ public class SceneViewCameraTests
     }
 
     [Fact]
-    public void PitchIsClampedToEightyNineDegrees()
+    public void PitchIsClampedToNinetyDegrees()
     {
         var (camera, input) = Flying();
         input.AddMouseDelta(0f, -1_000_000f);
         Step(camera, input);
-        Assert.Equal(89f * MathF.PI / 180f, camera.Pitch, 5);
+        Assert.Equal(90f * MathF.PI / 180f, camera.Pitch, 5);
         input.AddMouseDelta(0f, 2_000_000f);
         Step(camera, input);
-        Assert.Equal(-89f * MathF.PI / 180f, camera.Pitch, 5);
+        Assert.Equal(-90f * MathF.PI / 180f, camera.Pitch, 5);
+    }
+
+    [Fact]
+    public void TopViewSurvivesALookWithoutJumping()
+    {
+        var camera = new SceneViewCamera();
+        camera.SetView(ViewPreset.Top);
+        float before = camera.Pitch;
+        var (flying, input) = Flying();
+        flying.SetView(ViewPreset.Top);
+        input.AddMouseDelta(0f, 0f);
+        Step(flying, input);
+        Assert.Equal(before, flying.Pitch, 5);
+    }
+
+    [Fact]
+    public void ChangingTheProjectionUpdatesTheNamedView()
+    {
+        var camera = new SceneViewCamera();
+        camera.SetView(ViewPreset.Top);
+        camera.Projection = ProjectionMode.Perspective;
+        Assert.Equal(ViewPreset.Perspective, camera.CurrentView);
+        camera.Projection = ProjectionMode.Orthographic;
+        Assert.Equal(ViewPreset.User, camera.CurrentView);
     }
 
     [Fact]

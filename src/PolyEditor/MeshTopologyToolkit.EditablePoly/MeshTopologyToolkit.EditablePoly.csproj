@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<Description>Editable poly mesh model, editing operations, undo stack and coordinate conventions for the MeshTopologyToolkit poly editor.</Description>
+		<PackageTags>utilities;dotnet;library;mesh;editor</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="MeshTopologyToolkit.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Ase\MeshTopologyToolkit.Ase.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Blend\MeshTopologyToolkit.Blend.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Collada\MeshTopologyToolkit.Collada.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Fbx\MeshTopologyToolkit.Fbx.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Gltf\MeshTopologyToolkit.Gltf.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Lwo\MeshTopologyToolkit.Lwo.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Obj\MeshTopologyToolkit.Obj.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Off\MeshTopologyToolkit.Off.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Stl\MeshTopologyToolkit.Stl.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.StbImageSharp\MeshTopologyToolkit.StbImageSharp.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Csg\MeshTopologyToolkit.Csg.csproj" />
+		<ProjectReference Include="..\..\MeshTopologyToolkit.Rigging\MeshTopologyToolkit.Rigging.csproj" />
+		<ProjectReference Include="..\..\UltimateTrim\MeshTopologyToolkit.UltimateTrim\MeshTopologyToolkit.UltimateTrim.csproj" />
+	</ItemGroup>
+
+</Project>

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- dotnet tool: dotnet tool install -g MeshTopologyToolkit.PolyEditor, then run polyedit -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>polyedit</ToolCommandName>
+    <PackageId>MeshTopologyToolkit.PolyEditor</PackageId>
+    <Title>MeshTopologyToolkit Poly Editor</Title>
+    <Description>Lightweight editor for low poly game props with 3ds Max style Editable Poly tools, layout and hotkeys. Install as a dotnet tool and run polyedit.</Description>
+    <PackageTags>dotnet-tool;mesh;3d;editor;low-poly</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MeshTopologyToolkit.EditablePoly\MeshTopologyToolkit.EditablePoly.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit.Viewer.Controls\MeshTopologyToolkit.Viewer.Controls.csproj" />
+    <ProjectReference Include="..\..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
+  </ItemGroup>
+
+</Project>

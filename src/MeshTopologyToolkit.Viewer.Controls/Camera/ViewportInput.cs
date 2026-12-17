@@ -12,6 +12,7 @@ public enum ViewKey
     F,
     Shift,
     Alt,
+    Ctrl,
 }
 
 public enum ViewMouseButton
@@ -40,6 +41,28 @@ public sealed class ViewportInput
 
     /// <summary>Wheel movement this frame; positive is scrolling away from the user (zoom in).</summary>
     public float WheelDelta { get; private set; }
+
+    /// <summary>Pointer position inside the viewport in normalized device coordinates: x to the right, y up, both in [-1, 1].</summary>
+    public float PointerNdcX { get; private set; }
+
+    public float PointerNdcY { get; private set; }
+
+    /// <summary>Size of the viewport in the same units as the mouse deltas (device independent pixels). Zero when unknown.</summary>
+    public float ViewportWidth { get; private set; }
+
+    public float ViewportHeight { get; private set; }
+
+    public void SetPointer(float ndcX, float ndcY)
+    {
+        PointerNdcX = Math.Clamp(ndcX, -1f, 1f);
+        PointerNdcY = Math.Clamp(ndcY, -1f, 1f);
+    }
+
+    public void SetViewportSize(float width, float height)
+    {
+        ViewportWidth = width;
+        ViewportHeight = height;
+    }
 
     public void SetKey(ViewKey key, bool down)
     {

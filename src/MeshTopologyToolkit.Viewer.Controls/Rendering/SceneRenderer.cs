@@ -38,6 +38,18 @@ public sealed class RenderFrame
 
     /// <summary>Device pixels per logical pixel (render scaling), so the gizmo has the same size on HiDPI screens.</summary>
     public float PixelScale { get; set; } = 1f;
+
+    /// <summary>A reference picture drawn behind everything (null = none).</summary>
+    public BackdropLayer? Backdrop { get; set; }
+
+    /// <summary>The viewport grid, drawn depth tested before transparent surfaces. Drawn even when no scene is loaded.</summary>
+    public OverlayLayer? Grid { get; set; }
+
+    /// <summary>Layers drawn after the scene: the depth tested ones first, then the ones that are always visible.</summary>
+    public IReadOnlyList<OverlayLayer>? Overlays { get; set; }
+
+    /// <summary>Axes of the orientation gizmo; null means the canonical X, Y and Z.</summary>
+    public IReadOnlyList<GizmoAxis>? GizmoAxes { get; set; }
 }
 
 /// <summary>
@@ -79,6 +91,8 @@ public sealed class SceneRenderer : IDisposable
     private readonly List<DrawCommand> _blended = new();
     private readonly HashSet<Skin> _warnedSkins = new();
     private readonly DebugLines _lines;
+    private readonly OverlayRenderer _overlays;
+    private readonly BackdropRenderer _backdrops;
     private string? _vertexBody;
     private string? _fragmentBody;
     private ScenePose? _pose;
@@ -89,6 +103,8 @@ public sealed class SceneRenderer : IDisposable
         _ctx = ctx;
         _textures = new TextureCache(ctx);
         _lines = new DebugLines(ctx);
+        _overlays = new OverlayRenderer(ctx);
+        _backdrops = new BackdropRenderer(ctx);
     }
 
     /// <summary>Bounds of the scene in its bind pose (world space). Empty if nothing is drawable.</summary>
@@ -201,15 +217,19 @@ public sealed class SceneRenderer : IDisposable
         gl.DepthMask(true);
         gl.Clear((uint)(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit));
 
+        var viewProjection = frame.View * frame.Projection;
+        if (frame.Backdrop != null)
+            _backdrops.Draw(frame.Backdrop, frame.View, frame.Projection, frame.Width, frame.Height);
         if (_pose != null)
         {
             _pose.Update();
             BuildCommands(frame);
 
-            var viewProjection = frame.View * frame.Projection;
             gl.Disable(EnableCap.Blend);
             foreach (var cmd in _opaque)
                 Draw(cmd, frame, viewProjection);
+
+            DrawOverlay(frame.Grid, frame, viewProjection);
 
             if (_blended.Count > 0)
             {
@@ -225,12 +245,27 @@ public sealed class SceneRenderer : IDisposable
             gl.BindVertexArray(0);
             if (frame.ShowBones)
                 DrawBones(viewProjection);
-            if (frame.OverlayLines is { Count: > 0 } overlay)
-            {
-                foreach (var line in overlay)
-                    _lines.Add(line.From, line.To, line.Color);
-                _lines.Flush(viewProjection);
-            }
+        }
+        else
+        {
+            DrawOverlay(frame.Grid, frame, viewProjection);
+        }
+
+        if (frame.Overlays is { Count: > 0 } layers)
+        {
+            foreach (var layer in layers)
+                if (layer.DepthTest)
+                    DrawOverlay(layer, frame, viewProjection);
+            foreach (var layer in layers)
+                if (!layer.DepthTest)
+                    DrawOverlay(layer, frame, viewProjection);
+        }
+
+        if (frame.OverlayLines is { Count: > 0 } overlay)
+        {
+            foreach (var line in overlay)
+                _lines.Add(line.From, line.To, line.Color);
+            _lines.Flush(viewProjection);
         }
 
         if (frame.ShowAxes)
@@ -238,6 +273,12 @@ public sealed class SceneRenderer : IDisposable
 
         _ctx.CheckError("SceneRenderer.Render");
         _ctx.ResetState();
+    }
+
+    private void DrawOverlay(OverlayLayer? layer, RenderFrame frame, in Matrix4x4 viewProjection)
+    {
+        if (layer != null)
+            _overlays.Draw(layer, viewProjection, frame.CameraPosition, frame.Width, frame.Height, frame.PixelScale);
     }
 
     /// <summary>Draws the X/Y/Z orientation hint into a small square in the top-right corner of the viewport.</summary>
@@ -252,7 +293,7 @@ public sealed class SceneRenderer : IDisposable
 
         // GL's origin is the bottom-left corner, so this is the top-right of the viewport.
         gl.Viewport(Math.Max(0, frame.Width - size - margin), Math.Max(0, frame.Height - size - margin), (uint)size, (uint)size);
-        foreach (var s in AxisGizmo.Build(frame.View))
+        foreach (var s in AxisGizmo.Build(frame.View, frame.GizmoAxes ?? AxisGizmo.DefaultAxes))
             _lines.Add(s.From, s.To, s.Color);
         gl.Enable(EnableCap.Blend);
         gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
@@ -395,5 +436,7 @@ public sealed class SceneRenderer : IDisposable
         _programs.Clear();
         _textures.Dispose();
         _lines.Dispose();
+        _overlays.Dispose();
+        _backdrops.Dispose();
     }
 }

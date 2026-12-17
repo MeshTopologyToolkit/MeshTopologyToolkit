@@ -5,6 +5,9 @@ namespace MeshTopologyToolkit.Viewer.Rendering;
 /// <summary>One line of the gizmo, in view space.</summary>
 public readonly record struct GizmoSegment(Vector3 From, Vector3 To, Vector4 Color);
 
+/// <summary>An axis of the gizmo: its direction in world space, the letter shown at its tip ('X', 'Y' or 'Z') and its color.</summary>
+public readonly record struct GizmoAxis(Vector3 Direction, char Letter, Vector4 Color);
+
 /// <summary>
 /// Orientation hint: X/Y/Z axes that rotate with the camera, with letter labels drawn as line strokes.
 /// All geometry is produced in view space, so it is drawn with <see cref="Projection"/> only.
@@ -28,15 +31,24 @@ public static class AxisGizmo
     public static Matrix4x4 Projection { get; } = Matrix4x4.CreateOrthographic(HalfExtent * 2, HalfExtent * 2, 0.1f, 10f);
 
     /// <summary>Builds the segments for a camera whose view matrix is <paramref name="view"/> (only its rotation is used).</summary>
-    public static List<GizmoSegment> Build(Matrix4x4 view)
+    public static List<GizmoSegment> Build(Matrix4x4 view) => Build(view, DefaultAxes);
+
+    /// <summary>The canonical X, Y and Z axes.</summary>
+    public static readonly GizmoAxis[] DefaultAxes =
+    {
+        new(Vector3.UnitX, 'X', XColor),
+        new(Vector3.UnitY, 'Y', YColor),
+        new(Vector3.UnitZ, 'Z', ZColor),
+    };
+
+    /// <summary>Builds the gizmo for custom axes, e.g. the display axes of a coordinate convention.</summary>
+    public static List<GizmoSegment> Build(Matrix4x4 view, IReadOnlyList<GizmoAxis> axes)
     {
         view.Translation = Vector3.Zero;
         var origin = new Vector3(0, 0, -Distance);
         var result = new List<GizmoSegment>(14);
-
-        AddAxis(result, view, origin, Vector3.UnitX, XColor, Letter.X);
-        AddAxis(result, view, origin, Vector3.UnitY, YColor, Letter.Y);
-        AddAxis(result, view, origin, Vector3.UnitZ, ZColor, Letter.Z);
+        foreach (var axis in axes)
+            AddAxis(result, view, origin, axis.Direction, axis.Color, axis.Letter == 'Y' ? Letter.Y : axis.Letter == 'Z' ? Letter.Z : Letter.X);
         return result;
     }
 

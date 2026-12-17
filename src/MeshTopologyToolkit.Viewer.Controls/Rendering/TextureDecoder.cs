@@ -24,8 +24,15 @@ public static class TextureDecoder
     public static DecodedImage? Decode(Texture texture, Action<string>? log = null)
     {
         var entry = texture.FileSystemEntry;
-        if (entry == null)
-            return null;
+        return entry == null ? null : DecodeEntry(entry, log);
+    }
+
+    /// <summary>Decodes an image file (PNG, JPEG, BMP, TGA, GIF, DDS, KTX) to RGBA8. Never throws; null when the file cannot be read.</summary>
+    public static DecodedImage? DecodeFile(string path, Action<string>? log = null) =>
+        File.Exists(path) ? DecodeEntry(new FileSystemEntry(path), log) : null;
+
+    private static DecodedImage? DecodeEntry(IFileSystemEntry entry, Action<string>? log)
+    {
 
         // DDS and KTX are not formats stb knows, so skip the failing attempt (and its exception) for files named .dds or .ktx.
         bool gpuFormat = entry.Name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) || entry.Name.EndsWith(".ktx", StringComparison.OrdinalIgnoreCase);

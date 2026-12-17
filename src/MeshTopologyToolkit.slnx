@@ -18,6 +18,10 @@
     <Project Path="UltimateTrim/MeshTopologyToolkit.TrimGenerator/MeshTopologyToolkit.TrimGenerator.csproj" />
     <Project Path="UltimateTrim/MeshTopologyToolkit.UltimateTrim.Editor/MeshTopologyToolkit.UltimateTrim.Editor.csproj" />
   </Folder>
+  <Folder Name="/PolyEditor/">
+    <Project Path="PolyEditor/MeshTopologyToolkit.EditablePoly/MeshTopologyToolkit.EditablePoly.csproj" />
+    <Project Path="PolyEditor/MeshTopologyToolkit.PolyEditor/MeshTopologyToolkit.PolyEditor.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="MeshTopologyToolkit.Ase/MeshTopologyToolkit.Ase.csproj" />
     <Project Path="MeshTopologyToolkit.Blend/MeshTopologyToolkit.Blend.csproj" />

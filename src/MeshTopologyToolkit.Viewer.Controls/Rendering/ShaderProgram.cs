@@ -94,6 +94,7 @@ public sealed class ShaderProgram : IDisposable
 
     public void Set(string name, float value) { int l = Location(name); if (l >= 0) _ctx.Gl.Uniform1(l, value); }
     public void Set(string name, int value) { int l = Location(name); if (l >= 0) _ctx.Gl.Uniform1(l, value); }
+    public void Set(string name, Vector2 v) { int l = Location(name); if (l >= 0) _ctx.Gl.Uniform2(l, v.X, v.Y); }
     public void Set(string name, Vector3 v) { int l = Location(name); if (l >= 0) _ctx.Gl.Uniform3(l, v.X, v.Y, v.Z); }
     public void Set(string name, Vector4 v) { int l = Location(name); if (l >= 0) _ctx.Gl.Uniform4(l, v.X, v.Y, v.Z, v.W); }
 

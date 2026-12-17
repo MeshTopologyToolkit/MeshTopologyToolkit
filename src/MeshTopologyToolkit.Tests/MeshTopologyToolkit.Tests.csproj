@@ -38,6 +38,7 @@
 		<ProjectReference Include="..\MeshTopologyToolkit.Urho3D\MeshTopologyToolkit.Urho3D.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Viewer.Controls\MeshTopologyToolkit.Viewer.Controls.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit.Dds\MeshTopologyToolkit.Dds.csproj" />
+		<ProjectReference Include="..\PolyEditor\MeshTopologyToolkit.EditablePoly\MeshTopologyToolkit.EditablePoly.csproj" />
 		<ProjectReference Include="..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
 	</ItemGroup>
 
