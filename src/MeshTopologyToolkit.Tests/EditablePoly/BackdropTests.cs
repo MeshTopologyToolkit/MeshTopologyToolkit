@@ -101,7 +101,8 @@ public class BackdropTests
             var doc = new PolyDocument();
             var front = new ViewBackdrop(image, BackdropSizeBy.Width, 3.5f, new Vector2(0.5f, -1f), 0.6f, 1.4f, 0.3f, 0.1f, true, false, false);
             doc.SetBackdrop("Front", front);
-            doc.SetBackdrop("User", new ViewBackdrop("C:/somewhere/else.jpg"));
+            var elsewhere = Path.Combine(Path.GetTempPath(), "backdrop-elsewhere-" + Guid.NewGuid().ToString("N"), "else.jpg");
+            doc.SetBackdrop("User", new ViewBackdrop(elsewhere));
             var file = Path.Combine(dir, "scene.polyscene.json");
             PolySceneSerializer.Save(doc, file);
 
@@ -111,7 +112,7 @@ public class BackdropTests
             var loaded = PolySceneSerializer.Load(file);
             Assert.NotNull(loaded.Backdrops);
             Assert.Equal(front, loaded.Backdrops!["Front"]);
-            Assert.Equal(Path.GetFullPath("C:/somewhere/else.jpg"), Path.GetFullPath(loaded.Backdrops["Perspective"].Path));
+            Assert.Equal(Path.GetFullPath(elsewhere), Path.GetFullPath(loaded.Backdrops["Perspective"].Path));
         }
         finally
         {
