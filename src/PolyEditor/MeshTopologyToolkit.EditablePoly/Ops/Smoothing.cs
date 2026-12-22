@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace MeshTopologyToolkit.EditablePoly;
 
 /// <summary>Smoothing groups: 32 bits per polygon; polygons that share a bit are shaded smoothly across their shared vertices.</summary>
@@ -49,72 +47,10 @@ public static class SmoothingOps
         var picked = Targets(mesh, faces);
         if (picked.Count == 0)
             return OpResult.Fail(mesh, selection, "Select polygons to smooth.");
-        var topology = mesh.Topology;
-        float cos = MathF.Cos(Math.Clamp(angleDegrees, 0f, 180f) * MathF.PI / 180f);
-
-        // Patches: flood fill across edges that are smooth enough.
-        var patchOf = new Dictionary<int, int>();
-        var patches = new List<List<int>>();
-        foreach (var start in picked.OrderBy(f => f))
-        {
-            if (patchOf.ContainsKey(start))
-                continue;
-            var patch = new List<int>();
-            var stack = new Stack<int>();
-            stack.Push(start);
-            patchOf[start] = patches.Count;
-            while (stack.Count > 0)
-            {
-                int f = stack.Pop();
-                patch.Add(f);
-                var vs = mesh.Faces[f].Vertices;
-                var nf = Vector3.Normalize(topology.FaceNormalVector(f));
-                for (int i = 0; i < vs.Count; ++i)
-                {
-                    var around = topology.FacesOfEdge(new EdgeKey(vs[i], vs[(i + 1) % vs.Count]));
-                    if (around.Count != 2)
-                        continue;
-                    int other = around[0] == f ? around[1] : around[0];
-                    if (!picked.Contains(other) || patchOf.ContainsKey(other))
-                        continue;
-                    if (Vector3.Dot(nf, Vector3.Normalize(topology.FaceNormalVector(other))) >= cos - 1e-6f)
-                    {
-                        patchOf[other] = patches.Count;
-                        stack.Push(other);
-                    }
-                }
-            }
-            patches.Add(patch);
-        }
-
-        // Groups: lowest bit not used on any polygon that shares a vertex with the patch.
-        var result = mesh.Faces.ToArray();
-        var assigned = new uint[mesh.Faces.Count];
-        for (int f = 0; f < assigned.Length; ++f)
-            assigned[f] = picked.Contains(f) ? 0u : mesh.Faces[f].SmoothingGroups;
-        var usage = new int[32];
-        foreach (var patch in patches)
-        {
-            if (patch.Count < 2)
-                continue;
-            uint used = 0;
-            foreach (var f in patch)
-                foreach (var v in mesh.Faces[f].Vertices)
-                    foreach (var other in topology.FacesOfVertex(v))
-                        used |= assigned[other];
-            int bit = -1;
-            for (int b = 0; b < 32 && bit < 0; ++b)
-                if ((used & (1u << b)) == 0)
-                    bit = b;
-            if (bit < 0)
-                bit = Enumerable.Range(0, 32).OrderBy(b => usage[b]).First();
-            ++usage[bit];
-            foreach (var f in patch)
-                assigned[f] = 1u << bit;
-        }
-        for (int f = 0; f < result.Length; ++f)
-            if (picked.Contains(f))
-                result[f] = result[f].WithSmoothingGroups(assigned[f]);
+        var adjacency = mesh.Topology.Adjacency;
+        var patches = AutoSmoothing.FindPatches(adjacency, angleDegrees, picked);
+        var groups = AutoSmoothing.AssignGroups(adjacency, patches, mesh.Faces.Select(f => f.SmoothingGroups).ToArray());
+        var result = mesh.Faces.Select((f, i) => picked.Contains(i) ? f.WithSmoothingGroups(groups[i]) : f).ToList();
         return new OpResult(new PolyMesh(mesh.Positions, result), selection);
     }
 }
