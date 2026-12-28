@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>netstandard2.1</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>11</LangVersion>
+
+		<!-- NuGet Package Settings -->
+		<Authors>MeshTopologyToolkit contributors</Authors>
+		<Company>MeshTopologyToolkit</Company>
+		<Description>Reader of TreeGen Studio engine files (.treegen: procedural trees with levels of detail, textures, wind weights and colliders) for MeshTopologyToolkit.</Description>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/MeshTopologyToolkit/MeshTopologyToolkit</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/MeshTopologyToolkit/MeshTopologyToolkit.git</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageTags>utilities;dotnet;library</PackageTags>
+
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="System.Text.Json" Version="8.0.5" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\MeshTopologyToolkit\MeshTopologyToolkit.csproj" />
+	</ItemGroup>
+
+</Project>

@@ -42,6 +42,7 @@
     <Project Path="MeshTopologyToolkit.SharpEXR/MeshTopologyToolkit.SharpEXR.csproj" />
     <Project Path="MeshTopologyToolkit.Stl/MeshTopologyToolkit.Stl.csproj" />
     <Project Path="MeshTopologyToolkit.Svg/MeshTopologyToolkit.Svg.csproj" />
+    <Project Path="MeshTopologyToolkit.TreeGen/MeshTopologyToolkit.TreeGen.csproj" />
     <Project Path="MeshTopologyToolkit.SystemDrawing/MeshTopologyToolkit.SystemDrawing.csproj" />
     <Project Path="MeshTopologyToolkit.Urho3D/MeshTopologyToolkit.Urho3D.csproj" />
     <Project Path="MeshTopologyToolkit/MeshTopologyToolkit.csproj" />
